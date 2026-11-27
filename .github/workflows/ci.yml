@@ -1,0 +1,24 @@
+name: Verify Aerova
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run coverage
+      - run: npm run build:site
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run audit:source
+      - run: npm audit --audit-level=high

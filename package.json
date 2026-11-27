@@ -1,0 +1,43 @@
+{
+  "name": "aerova-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local-first air quality and sustainable living assistant for urban households.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack && node scripts/secure-build.mjs",
+    "build:site": "npm run build && node scripts/build-worker.mjs",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "e2e": "playwright test",
+    "audit:source": "node scripts/audit-source.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.0",
+    "lucide-react": "^1.80.0",
+    "next": "16.4.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "16.4.6",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}
