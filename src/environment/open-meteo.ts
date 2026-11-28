@@ -56,11 +56,11 @@ async function requestProvider(
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Response | undefined;
     try {
-      response = await fetch(url, {
+      response = await fetch(url.href, {
         signal: AbortSignal.timeout(3200),
         // Workers support manual redirects. Non-OK statuses are rejected below.
         redirect: "manual",
-        headers: { "Cache-Control": "no-store" },
+        headers: { Accept: "application/json", "Cache-Control": "no-store" },
         credentials: "omit",
       });
     } catch {
@@ -69,11 +69,36 @@ async function requestProvider(
     if (response?.ok) {
       try {
         return await readLimitedJson(response, 256 * 1024);
-      } catch {
+      } catch (error) {
+        console.warn("Environmental response could not be decoded", {
+          endpoint,
+          status: error instanceof HttpError ? error.status : undefined,
+        });
         throw unavailable();
       }
     }
     if (response) {
+      // Collect the upstream reason only for the public Delhi reference point.
+      const inspectReason =
+        !key &&
+        response.status === 400 &&
+        params.latitude === "28.61" &&
+        params.longitude === "77.21";
+      const upstream = inspectReason
+        ? record(await readLimitedJson(response, 8192).catch(() => null))
+        : {};
+      if (response.status < 500 || attempt === 1) {
+        console.warn("Environmental provider rejected a request", {
+          endpoint,
+          host: url.hostname,
+          status: response.status,
+          media: response.headers.get("Content-Type")?.split(";")[0],
+          reason:
+            typeof upstream.reason === "string"
+              ? upstream.reason.slice(0, 200)
+              : undefined,
+        });
+      }
       void response.body?.cancel().catch(() => undefined);
       if (response.status < 500 && response.status !== 408) break;
     }
