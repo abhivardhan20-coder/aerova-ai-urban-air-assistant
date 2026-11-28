@@ -19,7 +19,9 @@ COPY --from=build /project/dist/server/index.js ./dist/server/index.js
 COPY --from=build /project/scripts/serve-worker.mjs ./scripts/serve-worker.mjs
 COPY --from=weights /model.gguf /opt/aerova/model.gguf
 ENV NODE_ENV=production AEROVA_AI_PROVIDER=lmstudio LM_STUDIO_MODEL=aerova-local AEROVA_MODEL_FILE=/opt/aerova/model.gguf AEROVA_BIND=0.0.0.0 PORT=8080
+ENV LLAMA_ARG_HOST=127.0.0.1 LLAMA_ARG_PORT=1234
 USER 65534:65534
+RUN ["/app/llama-server", "--version"]
 HEALTHCHECK NONE
 EXPOSE 8080
 ENTRYPOINT ["node","scripts/serve-worker.mjs"]

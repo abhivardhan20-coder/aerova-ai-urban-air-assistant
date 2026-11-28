@@ -19,24 +19,41 @@ const model =
           "--port",
           "1234",
           "--ctx-size",
-          "4096",
+          "2048",
           "--parallel",
           "1",
           "--threads",
-          "2",
+          "1",
           "--batch-size",
           "128",
           "--ubatch-size",
-          "64",
+          "32",
+          "--offline",
+          "--no-warmup",
           "--no-webui",
         ],
-        { stdio: "ignore" },
+        { cwd: "/app", stdio: ["ignore", "ignore", "pipe"] },
       )
     : null;
 // The application still serves sourced guidance and deterministic tools if inference is unavailable.
-model?.on("error", () => console.error("The local model could not start."));
-model?.on("exit", (code) => {
-  if (code) console.error("The local model stopped.");
+let startupLog = "";
+let captureStartup = Boolean(model);
+const startupTimer = setTimeout(() => {
+  captureStartup = false;
+  startupLog = "";
+}, 10_000);
+startupTimer.unref();
+model?.stderr.on("data", (chunk) => {
+  if (captureStartup) startupLog = (startupLog + chunk.toString()).slice(-3000);
+});
+model?.on("error", (error) => {
+  console.error("The local model could not start.", error.code || "unknown");
+});
+model?.on("exit", (code, signal) => {
+  if (code || (signal && signal !== "SIGTERM")) {
+    console.error("The local model stopped.", {code, signal});
+    if (captureStartup && startupLog.trim()) console.error(startupLog.trim());
+  }
 });
 const server = http.createServer(async (req, res) => {
   try {
@@ -48,6 +65,11 @@ const server = http.createServer(async (req, res) => {
     if (!requested.startsWith("/") || requested.startsWith("//")) {
       res.writeHead(400).end();
       return;
+    }
+    // Stop collecting subprocess output before the first request that can use it.
+    if (captureStartup && requested.startsWith("/api/assistant")) {
+      captureStartup = false;
+      startupLog = "";
     }
     const method = req.method || "GET";
     const init = {
