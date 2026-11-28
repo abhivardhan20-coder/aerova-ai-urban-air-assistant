@@ -2,7 +2,7 @@
 
 ## Project links
 
-- [Live application](https://aerova-ai-urban-air.onrender.com/)
+- [Live application on ChatGPT Sites](https://aerova-air-companion.restedmoth2.chatgpt.site/)
 - [Public source repository](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 - [Deployment and verification results](DEPLOYMENT.md)
 
@@ -34,7 +34,7 @@ AEROVA AI helps Indian urban households act on winter smog. The bilingual app co
 
 ## Generative AI services utilized
 
-AEROVA AI uses SmolLM2-360M-Instruct with llama.cpp for local structured inference and includes a Gemini 3.5 Flash-Lite adapter. The assistant uses regional outdoor model data, an evidence catalog and broad household preferences in English and Hindi. Small-model inference selects a priority action or a lead team for a community campaign. The server validates choices and constructs the seven-day checklist from trusted tasks. The planner and simulator independently calculate time windows, exposure proxies and operational CO₂e. An unavailable provider returns labelled cited guidance. Test evidence lists the configurations exercised.
+AEROVA AI uses Gemini 3.5 Flash-Lite on ChatGPT Sites. The assistant ranks sourced actions for English and Hindi questions and assigns teams and tasks for seven-day community plans. The Render release uses SmolLM2-360M-Instruct through llama.cpp to select a priority action or lead team. The server validates model choices against the evidence and task catalogs. The planner and simulator independently calculate time windows, exposure proxies and operational CO₂e. An unavailable provider returns labelled cited guidance. Test evidence lists the configurations exercised.
 
 ## LinkedIn draft
 
@@ -46,4 +46,4 @@ Under the hood, Next.js and TypeScript separate the planner and environmental ca
 
 My goal is to help households make better-informed choices with the time, budget and transport options they already have.
 
-[Try AEROVA AI](https://aerova-ai-urban-air.onrender.com/) · [Explore the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+[Try AEROVA AI](https://aerova-air-companion.restedmoth2.chatgpt.site/) · [Explore the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)

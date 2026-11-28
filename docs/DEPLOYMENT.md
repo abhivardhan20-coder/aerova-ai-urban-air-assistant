@@ -1,8 +1,8 @@
 # Deployment
 
-The source, CI workflow and submission materials are public. The app is deployed on Render's free web-service tier in Singapore. It serves forecasts, deterministic tools and SmolLM2-360M-Instruct inference through llama.cpp without an account. [Live app](https://aerova-ai-urban-air.onrender.com/) · [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+The public ChatGPT Sites release serves the full app without an account and runs Gemini 3.5 Flash-Lite with a server-side secret. The source, CI workflow and submission materials are public. [Live app](https://aerova-air-companion.restedmoth2.chatgpt.site/) · [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 
-The hosted runtime was built from `3910ad4`. Render deploys from the public repository by manual trigger. Idle instances may sleep on the free tier, so the first visit or AI request can take longer. [Linux CI for the deployed source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/actions/runs/46135396203) · [Render free service behavior](https://render.com/docs/free)
+The Render release in Singapore supplies live forecasts to Sites and also serves the app with SmolLM2-360M-Instruct through llama.cpp. It was built from `3910ad4` and deploys from the public repository by manual trigger. After the free service sleeps, the first live forecast may require a retry. [Render release](https://aerova-ai-urban-air.onrender.com/) · [Linux CI](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/actions/runs/46135396203) · [Render free service behavior](https://render.com/docs/free)
 
 ## Next.js
 
@@ -22,7 +22,9 @@ The Dockerfile bundles the same prerendered app and API handlers. It pins the ll
 
 ## Sites Worker
 
-Run `npm run build:site` and publish the resulting `dist` directory as a Worker version using `.openai/hosting.json`. The entry point is `dist/server/index.js`. The Worker accepts Gemini settings as secrets. Its fallback remains available when provider settings are absent or temporarily unavailable.
+Run `npm run build:site` and publish the resulting `dist` directory as a Worker version using `.openai/hosting.json`. The entry point is `dist/server/index.js`. Set `GEMINI_API_KEY` as a Sites secret, choose `AEROVA_AI_PROVIDER=gemini` and set `GEMINI_MODEL=gemini-3.5-flash-lite`. The assistant serves sourced fallback guidance when Gemini is unavailable.
+
+The public Sites deployment sets `AEROVA_FORECAST_ORIGIN` to the Render release after direct forecast calls from Sites reached an Open-Meteo rate limit. Sites sends rounded coordinates and the selected time zone to the forecast endpoint. Leave this variable unset on the backend so that it obtains forecasts directly from Open-Meteo. City search also uses Open-Meteo directly.
 
 ## Verify a release
 

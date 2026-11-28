@@ -2,7 +2,7 @@
 
 **Intelligent air. Healthier lives.**
 
-[Open the public app](https://aerova-ai-urban-air.onrender.com/) · [View the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+[Open on ChatGPT Sites](https://aerova-air-companion.restedmoth2.chatgpt.site/) · [View the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 
 Aerova helps urban households interpret outdoor air quality, adapt daily routines, reduce indoor pollution sources and compare travel options. It starts with a labelled Delhi winter-smog demonstration. Choose **Live data** to request recent model estimates for your selected city. The same tools are available in English and Hindi without an account.
 
@@ -41,6 +41,7 @@ Open `http://localhost:3000`. Node.js 22.13 or newer is required. For a producti
 | `GEMINI_MODEL` | Defaults to `gemini-3.5-flash-lite`. Choose an available Gemini model that supports structured output. |
 | `LM_STUDIO_MODEL`, `OLLAMA_MODEL` | Name of the model served by the selected local runtime. |
 | `OPEN_METEO_API_KEY` | Optional key for licensed customer endpoints. The public endpoints are for noncommercial use. |
+| `AEROVA_FORECAST_ORIGIN` | Optional HTTPS origin of an Aerova deployment that serves live air and weather forecasts. |
 
 The [environment template](.env.example) lists the supported configuration. A missing or unavailable model results in labelled, sourced guidance. The other tools work independently of the AI provider. Real forecasts require a network connection, a supported location and a current provider response.
 
@@ -76,7 +77,7 @@ npm run audit:source
 npm audit
 ```
 
-The local release passed 107 unit and integration tests and 15 Chromium tests. Core logic reached 96.69% statement and 91.17% branch coverage. A live smoke test retrieved Delhi city and air data from Open-Meteo and used SmolLM2 through llama.cpp for English and Hindi household answers and a community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
+The release passed 110 unit and integration tests and 15 Chromium tests. Core logic reached 96.01% statement and 91.36% branch coverage. The public Sites smoke test verified live Delhi air data and Gemini 3.5 Flash-Lite responses for English and Hindi households and a seven-day community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
 
 Security controls include bounded inputs, server-only credentials, fixed upstream destinations, timeouts, per-process abuse limits, validated model output and a hash-based production Content Security Policy. The browser renders AI output as text and draws evidence links from a curated catalog. [Security](SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
 

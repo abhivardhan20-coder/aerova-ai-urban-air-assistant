@@ -49,6 +49,7 @@ The air request asks for current US AQI and six pollutants plus four local calen
 - A weather outage leaves the air snapshot usable with weather values unavailable. Missing hourly values remain gaps. A failed air request with no usable cached snapshot returns HTTP 503. Live mode always retains its own provenance.
 - Air and geocoding caches retain up to 256 entries each per server instance. Place search reuses a match for one day, or up to seven days on failure. Digests of normalized search strings serve as the cache keys. Coordinate requests are rounded to two decimal places before transmission. Independent instances have independent caches.
 - Provider URLs come from a fixed HTTPS allowlist. Redirects are blocked. Requests have a 3.2-second deadline per attempt and an upstream response size limit of 256 KiB. A network failure, HTTP 408 or a server error can trigger one retry after 150 ms. An upstream rate limit ends that attempt sequence.
+- The ChatGPT Sites release requests the normalized live forecast from AEROVA's Render backend. Sites sends rounded coordinates and the selected time zone. The forecast request has a 10-second deadline. [Deployment settings](DEPLOYMENT.md)
 
 Open-Meteo receives the rounded area coordinates for the forecasts and the entered city search text for place lookup. These requests contain no household profile or assistant conversation. Its terms describe technical logs that may contain coordinates and are deleted after 90 days. [Open-Meteo privacy terms](https://open-meteo.com/en/terms)
 
