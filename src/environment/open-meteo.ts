@@ -63,19 +63,35 @@ async function requestProvider(
         headers: { "Cache-Control": "no-store" },
         credentials: "omit",
       });
-    } catch {
+    } catch (error) {
       // A dropped connection or timeout can be retried once.
+      if (attempt === 1) {
+        console.warn("Open-Meteo transport failed", {
+          endpoint,
+          error: error instanceof Error ? error.name : "Unknown",
+        });
+      }
     }
     if (response?.ok) {
       try {
         return await readLimitedJson(response, 256 * 1024);
-      } catch {
+      } catch (error) {
+        console.warn("Open-Meteo response could not be read", {
+          endpoint,
+          status: error instanceof HttpError ? error.status : undefined,
+        });
         throw unavailable();
       }
     }
     if (response) {
       void response.body?.cancel().catch(() => undefined);
-      if (response.status < 500 && response.status !== 408) break;
+      if ((response.status < 500 && response.status !== 408) || attempt === 1) {
+        console.warn("Open-Meteo returned an HTTP error", {
+          endpoint,
+          status: response.status,
+        });
+        break;
+      }
     }
     if (attempt === 0)
       await new Promise<void>((resolve) => setTimeout(resolve, 150));
@@ -269,7 +285,20 @@ export async function fetchLiveEnvironment(
     }).catch(() => null),
   ]);
   const now = Date.now();
-  const snapshot = normalizeAir(air, location.timezone, now);
+  let snapshot: Environment;
+  try {
+    snapshot = normalizeAir(air, location.timezone, now);
+  } catch (error) {
+    const packet = record(air);
+    const stamp = record(packet.current).time;
+    const times = record(packet.hourly).time;
+    console.warn("Open-Meteo air model data could not be normalized", {
+      timeUnit: record(packet.current_units).time === "unixtime" ? "unix" : "other",
+      ageSeconds: typeof stamp === "number" ? Math.round(now / 1000 - stamp) : undefined,
+      hourlyPoints: Array.isArray(times) ? times.length : 0,
+    });
+    throw error;
+  }
   return { ...snapshot, weather: normalizeWeather(weather, now) };
 }
 
