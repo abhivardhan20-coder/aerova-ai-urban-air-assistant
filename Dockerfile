@@ -12,6 +12,8 @@ ADD https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/7be6f65f
 RUN echo "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2  /model.gguf" | sha256sum -c - && chmod 444 /model.gguf
 
 FROM ghcr.io/ggml-org/llama.cpp:server@sha256:ce3817b50dae557848c3a5b7df6264f25b08792c9fc39d35b4e67e1d19b15b20
+# The pinned image keeps the server's shared libraries next to its executable.
+RUN printf '%s\n' /app > /etc/ld.so.conf.d/aerova-llama.conf && ldconfig
 WORKDIR /opt/aerova
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /project/package.json ./package.json
