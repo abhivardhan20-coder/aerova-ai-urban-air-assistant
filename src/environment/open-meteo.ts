@@ -58,8 +58,9 @@ async function requestProvider(
     try {
       response = await fetch(url, {
         signal: AbortSignal.timeout(3200),
-        redirect: "error",
-        cache: "no-store",
+        // Workers support manual redirects. Non-OK statuses are rejected below.
+        redirect: "manual",
+        headers: { "Cache-Control": "no-store" },
         credentials: "omit",
       });
     } catch {

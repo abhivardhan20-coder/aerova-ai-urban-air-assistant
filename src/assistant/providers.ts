@@ -65,11 +65,15 @@ async function post(
 ) {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeout),
-    cache: "no-store",
-    redirect: "error",
+    // Preserve the fixed host boundary across Node and Workers.
+    redirect: "manual",
   });
   if (!response.ok) {
     void response.body?.cancel().catch(() => undefined);

@@ -406,7 +406,19 @@ describe("provider and HTTP boundaries", () => {
         .properties.id.enum,
     ).toContain("ventilation");
     expect(JSON.stringify(body)).not.toContain("only-a-test");
-    expect(init.redirect).toBe("error");
+    expect(init.redirect).toBe("manual");
+    expect(new Headers(init.headers).get("cache-control")).toBe("no-store");
+    expect(init.cache).toBeUndefined();
+  });
+  it("rejects a model redirect without forwarding the key", async () => {
+    const fetchModel = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.redirect !== "manual") throw new Error("Unsupported Worker redirect mode");
+      return Response.redirect("https://example.invalid/other-provider", 307);
+    });
+    vi.stubGlobal("fetch", fetchModel);
+    const provider = configuredProvider({ GEMINI_API_KEY: "only-a-test" });
+    await expect(provider?.generate(context(), false)).rejects.toThrow("AI provider unavailable");
+    expect(fetchModel).toHaveBeenCalledTimes(1);
   });
   it("uses the local model at a fixed loopback endpoint with schema-constrained chat", async () => {
     const hit = vi.fn(async () =>

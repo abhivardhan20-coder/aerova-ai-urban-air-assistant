@@ -71,7 +71,9 @@ function provider(airData: unknown, weatherData: unknown = weather) {
   vi.stubGlobal("fetch", async (input: URL | string, options: RequestInit) => {
     const url = new URL(input);
     requests.push(url);
-    expect(options.redirect).toBe("error");
+    expect(options.redirect).toBe("manual");
+    expect(new Headers(options.headers).get("cache-control")).toBe("no-store");
+    expect(options.cache).toBeUndefined();
     expect(options.signal).toBeInstanceOf(AbortSignal);
     const value =
       url.hostname === "air-quality-api.open-meteo.com" ? airData : weatherData;
