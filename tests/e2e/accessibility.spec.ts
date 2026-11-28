@@ -52,6 +52,9 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
     .selectOption("hi");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const picker = await page.getByRole("combobox", { name: "डेटा मोड" }).boundingBox();
+  const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+  expect(picker!.y + picker!.height).toBeLessThanOrEqual(heading!.y);
   await page.screenshot({
     path: info.outputPath("overview-hindi-dark.png"),
     fullPage: true,

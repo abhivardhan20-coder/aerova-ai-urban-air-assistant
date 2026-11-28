@@ -2,6 +2,8 @@
 
 The public repository name is reserved. Source publication and Render deployment await explicit authorization. The local checkout contains the complete build, test suite, licensed model configuration and submission materials.
 
+The deployment artifact was built and smoke-tested locally. Docker startup on a hosted instance and anonymous public HTTPS verification are release gates.
+
 ## Next.js
 
 Use Node 22.13 or later, the checked-in lockfile, and the following commands.

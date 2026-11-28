@@ -11,8 +11,10 @@ Run `npm run coverage` for deterministic and integration tests. Coverage targets
 | Dependency audit | `npm audit --audit-level=low` returned zero known advisories. |
 | Real environmental services | On 28 Nov 2026 the production API returned HTTP 200 for New Delhi city search, live and demo data. Live had 96 modeled hours and US AQI 246, valid at 14:30 IST. The separately requested demo returned the fixed sample 168. |
 | Real local inference | SmolLM2-360M-Instruct Q4_K_M via llama.cpp returned a validated action selection for English demo (942 ms) and Hindi live (1,151 ms), plus a validated seven-day community plan with its lead selected by the model (1,321 ms). |
-| Chromium | 15 of 15 journeys passed against the packaged release. The largest run completed in 24.4 s. |
+| Chromium | 15 of 15 journeys passed against the packaged release. |
 | Accessibility | The overview axe checks found zero automated WCAG-tagged violations in EN light and HI dark. Verified widths were 1920, 1366, 768, 390 and 360 px. All five household tools also fit a 320 px Hindi dark-mode viewport. |
+| Clean checkout | A fresh local Git clone installed 403 packages with `npm ci`, ran `npm run build:site` and passed all 15 Chromium journeys in Worker mode with an empty worktree afterward. |
+| Source and history | The tracked source is about 0.9 MB. The Git object store is under 0.4 MB. `npm run audit:source` found no common credential signatures or generated paths in the index and history. |
 
 ## Browser journeys
 

@@ -1590,23 +1590,27 @@ select {
     gap: 13px;
   }
   .overview-intro {
-    align-items: flex-start;
-    position: relative;
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .overview-intro > div {
+    display: contents;
   }
   .date-line {
-    padding-right: 111px;
-    min-height: 25px;
-    margin-bottom: 3px;
+    grid-area: 1 / 1;
+    margin: 0;
   }
   .overview-intro > .mode-control {
-    position: absolute;
-    right: 0;
-    top: -1px;
+    grid-area: 1 / 2;
     min-height: 28px;
     font-size: 0.7rem;
   }
+  .overview-intro h1 {
+    grid-area: 2 / 1 / 3 / -1;
+  }
   .overview-intro p {
+    grid-area: 3 / 1 / 4 / -1;
     font-size: 0.88rem;
   }
   .air-card {
