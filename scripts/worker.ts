@@ -33,20 +33,23 @@ function acceptsGzip(request: Request) {
 export default {
   async fetch(request: Request, env?: Record<string, string>) {
     const url = new URL(request.url);
-    // Native Worker bindings are isolate-wide deployment settings. Limit the Node compatibility shim to public configuration names.
+    // Copy only the deployment bindings used by the shared server handlers.
     const runtime = globalThis as unknown as {
       process?: { env: Record<string, string | undefined> };
     };
     if (!runtime.process) runtime.process = { env: {} };
-    for (const key of [
-      "GEMINI_API_KEY",
-      "GEMINI_MODEL",
-      "OPEN_METEO_API_KEY",
-      "AEROVA_AI_PROVIDER",
-    ]) {
-      if (env)
-        runtime.process.env[key] =
-          typeof env[key] === "string" ? env[key] : undefined;
+    if (env) {
+      for (const key of [
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "OPEN_METEO_API_KEY",
+        "AEROVA_AI_PROVIDER",
+      ]) {
+        const value = env[key];
+        // Node-compatible process.env turns an assigned undefined into a string.
+        if (typeof value === "string") runtime.process.env[key] = value;
+        else delete runtime.process.env[key];
+      }
     }
     const identifier = url.pathname.replace(/\/$/, "") || "/";
     const endpoint = Object.hasOwn(routes, identifier)

@@ -51,15 +51,8 @@ async function requestProvider(
       ? process.env.OPEN_METEO_API_KEY?.trim()
       : undefined;
   const url = new URL(endpoints[endpoint][key ? 1 : 0]);
-  const query = new URLSearchParams(params);
-  if (key) query.set("apikey", key);
-  // Keep the documented comma separators for the forecast variable lists.
-  url.search =
-    endpoint === "geocode"
-      ? query.toString()
-      : query.toString().replace(/((?:^|&)(?:current|hourly)=[^&]*)/g, (field) =>
-          field.replaceAll("%2C", ","),
-        );
+  url.search = new URLSearchParams(params).toString();
+  if (key) url.searchParams.set("apikey", key);
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Response | undefined;
     try {
@@ -70,46 +63,19 @@ async function requestProvider(
         headers: { "Cache-Control": "no-store" },
         credentials: "omit",
       });
-    } catch (error) {
+    } catch {
       // A dropped connection or timeout can be retried once.
-      if (attempt === 1) {
-        console.warn("Open-Meteo transport failed", {
-          endpoint,
-          error: error instanceof Error ? error.name : "Unknown",
-        });
-      }
     }
     if (response?.ok) {
       try {
         return await readLimitedJson(response, 256 * 1024);
-      } catch (error) {
-        console.warn("Open-Meteo response could not be read", {
-          endpoint,
-          status: error instanceof HttpError ? error.status : undefined,
-        });
+      } catch {
         throw unavailable();
       }
     }
     if (response) {
-      let upstreamReason: string | undefined;
-      if (response.status === 400 && endpoint !== "geocode" && !key) {
-        const body = record(await readLimitedJson(response, 4096).catch(() => null));
-        if (typeof body.reason === "string") {
-          upstreamReason = body.reason
-            .replaceAll(params.latitude, "[latitude]")
-            .replaceAll(params.longitude, "[longitude]")
-            .slice(0, 240);
-        }
-      }
       void response.body?.cancel().catch(() => undefined);
-      if ((response.status < 500 && response.status !== 408) || attempt === 1) {
-        console.warn("Open-Meteo returned an HTTP error", {
-          endpoint,
-          status: response.status,
-          upstreamReason,
-        });
-        break;
-      }
+      if (response.status < 500 && response.status !== 408) break;
     }
     if (attempt === 0)
       await new Promise<void>((resolve) => setTimeout(resolve, 150));
