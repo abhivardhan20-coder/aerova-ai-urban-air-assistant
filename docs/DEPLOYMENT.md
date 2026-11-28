@@ -1,8 +1,8 @@
 # Deployment
 
-The source, CI workflow and submission materials are public. [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+The source, CI workflow and submission materials are public. The app is deployed on Render's free web-service tier in Singapore. It serves forecasts, deterministic tools and SmolLM2-360M-Instruct inference through llama.cpp without an account. [Live app](https://aerova-ai-urban-air.onrender.com/) · [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 
-The deployment artifact was built and smoke-tested locally. Docker startup on a hosted instance and anonymous public HTTPS verification are release gates.
+The hosted runtime was built from `3910ad4`. Render deploys from the public repository by manual trigger. Idle instances may sleep on the free tier, so the first visit or AI request can take longer. [Linux CI for the deployed source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/actions/runs/46135396203) · [Render free service behavior](https://render.com/docs/free)
 
 ## Next.js
 

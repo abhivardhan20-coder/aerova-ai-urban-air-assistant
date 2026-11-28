@@ -2,7 +2,9 @@
 
 ## Project links
 
-Verified public links can be added after release. [Deployment and verification status](DEPLOYMENT.md)
+- [Live application](https://aerova-ai-urban-air.onrender.com/)
+- [Public source repository](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+- [Deployment and verification results](DEPLOYMENT.md)
 
 ## Demo narration · approximately 2 minutes 45 seconds
 
@@ -44,4 +46,4 @@ Under the hood, Next.js and TypeScript separate the planner and environmental ca
 
 My goal is to help households make better-informed choices with the time, budget and transport options they already have.
 
-Add the verified public repository and application links after publication.
+[Try AEROVA AI](https://aerova-ai-urban-air.onrender.com/) · [Explore the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)

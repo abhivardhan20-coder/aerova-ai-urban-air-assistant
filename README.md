@@ -2,6 +2,8 @@
 
 **Intelligent air. Healthier lives.**
 
+[Open the public app](https://aerova-ai-urban-air.onrender.com/) · [View the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+
 Aerova helps urban households interpret outdoor air quality, adapt daily routines, reduce indoor pollution sources and compare travel options. It starts with a labelled Delhi winter-smog demonstration. Choose **Live data** to request recent model estimates for your selected city. The same tools are available in English and Hindi without an account.
 
 ## Challenge 6 · Urban Air Quality Assistant
