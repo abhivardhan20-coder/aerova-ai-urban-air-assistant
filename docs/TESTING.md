@@ -9,7 +9,7 @@ Run `npm run coverage` for deterministic and integration tests. Coverage targets
 | Type check and lint | `npm run typecheck` and `npm run lint` exited successfully. |
 | Production packaging | `npm run build:site` prerendered nine experience pages, secured inline scripts with SHA-256 CSP hashes and bundled three API handlers. |
 | Dependency audit | `npm audit --audit-level=low` returned zero known advisories. |
-| Real environmental services | On 28 Nov 2026 the production API returned HTTP 200 for New Delhi city search, live and demo data. Live had 96 modeled hours and US AQI 246, valid at 14:30 IST. The separately requested demo returned the fixed sample 168. |
+| Real environmental services | The public Sites release returned HTTP 200 for Delhi city search, live data and demo data. The live response had 96 modeled hours and US AQI 256 valid at 21:30 IST on 28 Nov 2026. The demo returned the fixed sample 168. |
 | Real Gemini inference | The public ChatGPT Sites release returned sourced English demo and Hindi live household answers, plus a validated seven-day community plan. |
 | Real local inference | SmolLM2-360M-Instruct Q4_K_M via llama.cpp returned a validated action selection for English demo (942 ms) and Hindi live (1,151 ms), plus a validated seven-day community plan with its lead selected by the model (1,321 ms). |
 | Chromium | 22 of 22 journeys passed against the current packaged release in 44.5 seconds. |
@@ -32,9 +32,8 @@ Three fresh Chromium contexts at 390 × 844 with 4× CPU slowdown, 1.6 Mbps down
 
 Set `AEROVA_TEST_URL` and `AEROVA_REQUIRE_AI=1` and run `node scripts/smoke.mjs` to verify live data, grounded bilingual inference and the community workflow. The local inference run used checksum `2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2` for the model weights. Gemini and Ollama also have controlled adapter tests. Current provider values, inference latency and cold starts vary by time and host. [Publication status](DEPLOYMENT.md)
 
-On 28 Nov 2026 at 16:50 IST, the public Sites release returned city-search results and a fresh Delhi estimate of US AQI 252 valid at 16:30 IST, with 96 modeled hours. The separate demo returned the fixed sample 168. Strict smoke tests confirmed Gemini 3.5 Flash-Lite produced the English demo answer in 1.10 s, the Hindi answer with live data in 1.10 s and the seven-day community plan in 1.58 s. [ChatGPT Sites release](https://aerova-air-companion.restedmoth2.chatgpt.site/)
+At 22:27 IST on 28 Nov 2026, a strict smoke test on public Sites version 8 confirmed Gemini 3.5 Flash-Lite produced the English demo answer in 1.05 s, the Hindi answer with live data in 1.45 s and the seven-day community plan in 1.32 s. All 22 Chromium journeys passed against the same public version in 59.7 seconds. [ChatGPT Sites release](https://aerova-air-companion.restedmoth2.chatgpt.site/)
 
-That earlier public Sites release passed all 15 Chromium journeys in 30.7 seconds.
 
 On 28 Nov 2026 at 16:02 IST, the public HTTPS app returned a fresh Delhi Open-Meteo model estimate with 96 forecast hours, valid city-search results and the separate Delhi demonstration. Strict smoke tests confirmed the hosted llama.cpp model selected the English household action in 1.85 s, the Hindi household action in 15.70 s and the lead for a complete seven-day community plan in 20.69 s. The GitHub Linux job passed from the deployed commit. [Live app](https://aerova-ai-urban-air.onrender.com/) · [Linux CI](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/actions/runs/46135396203)
 

@@ -1,6 +1,6 @@
 # Deployment
 
-The public ChatGPT Sites release serves the full app without an account and runs Gemini 3.5 Flash-Lite with a server-side secret. The source, CI workflow and submission materials are public. [Live app](https://aerova-air-companion.restedmoth2.chatgpt.site/) · [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
+The public ChatGPT Sites release serves the full app without an account and runs Gemini 3.5 Flash-Lite with a server-side secret. Version 8 was built from `3121853`. The source, CI workflow and submission materials are public. [Live app](https://aerova-air-companion.restedmoth2.chatgpt.site/) · [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 
 The Render release in Singapore supplies live forecasts to Sites and also serves the app with SmolLM2-360M-Instruct through llama.cpp. It was built from `3910ad4` and deploys from the public repository by manual trigger. After the free service sleeps, the first live forecast may require a retry. [Render release](https://aerova-ai-urban-air.onrender.com/) · [Linux CI](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/actions/runs/46135396203) · [Render free service behavior](https://render.com/docs/free)
 
