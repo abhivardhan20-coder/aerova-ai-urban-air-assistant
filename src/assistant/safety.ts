@@ -23,15 +23,20 @@ export function emergencyMessage(lang: Lang) {
 /** Send only coarse, bounded dialogue text. Medical or identifying turns are omitted. */
 export function redactText(input: string) {
   return input
-    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[contact removed]")
-    .replace(/https?:\/\/\S+|www\.\S+/gi, "[link removed]")
-    .replace(/(?:\+?\d[\s().-]*){8,}/g, "[number removed] ")
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
     .replace(
-      /-?\d{1,3}\.\d{2,}\s*[,; ]\s*-?\d{1,3}\.\d{2,}/g,
+      /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}/gu,
+      "[contact removed]",
+    )
+    .replace(/https?:\/\/\S+|www\.\S+/gi, "[link removed]")
+    .replace(
+      /[-+\u2212]?\p{Nd}{1,3}[.\u066b]\p{Nd}{2,}\s*[,;\u060c ]\s*[-+\u2212]?\p{Nd}{1,3}[.\u066b]\p{Nd}{2,}/gu,
       "[coordinates removed]",
     )
+    .replace(/(?:\+?\p{Nd}[\s().\p{Dash_Punctuation}\u2212]*){8,}/gu, "[number removed] ")
     .replace(
-      /\b\d{1,5}\s+(?:[\p{L}.'-]+\s+){0,4}(?:street|st\.?|road|rd\.?|lane|avenue|ave\.?|boulevard|marg)\b/giu,
+      /\p{Nd}{1,5}\s+(?:[\p{L}\p{M}.'-]+\s+){0,4}(?:street|st\.?|road|rd\.?|lane|avenue|ave\.?|boulevard|marg)\b/giu,
       "[address removed]",
     )
     .replace(/[<>]/g, " ")

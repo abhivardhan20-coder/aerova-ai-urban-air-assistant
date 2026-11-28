@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const viewports = [
   { width: 1920, height: 1080 },
@@ -8,6 +8,21 @@ const viewports = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
 ];
+const tools = [
+  "assistant", "planner", "indoor", "family",
+  "travel", "impact", "community", "settings",
+] as const;
+
+async function expectAccessible(page: Page, screen: string) {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(
+    result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    screen,
+  ).toEqual([]);
+}
+
 test("overview fits five viewport sizes and has no automated WCAG violations", async ({
   page,
 }, info) => {
@@ -40,12 +55,7 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
   await expect(
     page.getByRole("slider", { name: "Explore forecast hours" }),
   ).toHaveAttribute("aria-valuenow", "1");
-  const light = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    light.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
-  ).toEqual([]);
+  await expectAccessible(page, "Overview in English light mode");
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await page
     .getByRole("combobox", { name: "Interface language" })
@@ -59,11 +69,52 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
     path: info.outputPath("overview-hindi-dark.png"),
     fullPage: true,
   });
-  const dark = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    dark.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
-  ).toEqual([]);
+  await expectAccessible(page, "Overview in Hindi dark mode");
   expect(errors).toEqual([]);
+});
+
+for (const layout of [
+  { name: "English light desktop", lang: "en", theme: "light", width: 1366, height: 900 },
+  { name: "Hindi dark mobile", lang: "hi", theme: "dark", width: 360, height: 780 },
+]) {
+  test(`audits every tool in ${layout.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: layout.width, height: layout.height });
+    await page.addInitScript(({ lang, theme }) => {
+      localStorage.setItem("aerova.v1.lang", JSON.stringify(lang));
+      localStorage.setItem("aerova.v1.theme", JSON.stringify(theme));
+    }, { lang: layout.lang, theme: layout.theme });
+    for (const tool of tools) {
+      await page.goto("/" + tool);
+      await expect(page.locator("html")).toHaveAttribute("lang", layout.lang);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", layout.theme);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectAccessible(page, `/${tool} in ${layout.name}`);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `/${tool} fits the viewport`,
+      ).toBeLessThanOrEqual(layout.width);
+    }
+  });
+}
+
+test("supports the skip link and returns keyboard focus after closing location selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  const trigger = page.getByRole("button", { name: /choose location/i });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(":focus")).toBeVisible();
+  await expectAccessible(page, "Location dialog on mobile");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

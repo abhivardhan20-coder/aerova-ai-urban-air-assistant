@@ -149,6 +149,8 @@ export function nearbyPreset(lat: number, lon: number): Location | undefined {
 
 export const MAX_SNAPSHOT_AGE_MS = 24 * 3_600_000;
 export const MAX_CLOCK_SKEW_MS = 15 * 60_000;
+export const LIVE_REFRESH_MS = 15 * 60_000;
+export const STALE_MODEL_AGE_MS = 2 * 3_600_000;
 
 export function canReuseLiveSnapshot(
   snapshot: Pick<Environment, "updatedAt" | "fetchedAt">,

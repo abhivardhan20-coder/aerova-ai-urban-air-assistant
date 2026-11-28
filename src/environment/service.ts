@@ -1,11 +1,9 @@
 import { BoundedCache, HttpError, readLimitedJson } from "@/server/http";
 import { demoEnvironment } from "./demo";
+import { fetchLiveEnvironment, fetchLocations } from "./open-meteo";
 import {
-  fetchLiveEnvironment,
-  fetchLocations,
-  STALE_MODEL_AGE,
-} from "./open-meteo";
-import {
+  LIVE_REFRESH_MS,
+  STALE_MODEL_AGE_MS,
   canReuseLiveSnapshot,
   isTimeZone,
   validEnvironment,
@@ -108,7 +106,7 @@ export async function getEnvironment(
   ) {
     const stale =
       cached.snapshot.stale ||
-      now - Date.parse(cached.snapshot.updatedAt) > STALE_MODEL_AGE;
+      now - Date.parse(cached.snapshot.updatedAt) > STALE_MODEL_AGE_MS;
     return { ...cached.snapshot, stale };
   }
   try {
@@ -124,7 +122,7 @@ export async function getEnvironment(
       ) {
         throw new Error("Older model timestamp");
       }
-      airCache.set(key, { snapshot, refreshAt: Date.now() + 15 * minute });
+      airCache.set(key, { snapshot, refreshAt: Date.now() + LIVE_REFRESH_MS });
       return snapshot;
     });
   } catch {

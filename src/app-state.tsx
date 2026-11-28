@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type Dispatch,
@@ -16,12 +17,15 @@ import {
   DEFAULT_LOCATION,
   canReuseLiveSnapshot,
   isDataMode,
+  LIVE_REFRESH_MS,
+  STALE_MODEL_AGE_MS,
   validEnvironment,
   type DataMode,
   type Environment,
   type Location,
 } from "@/environment/types";
 import { demoEnvironment } from "@/environment/demo";
+import { objectLike } from "@/domain/shared";
 import {
   defaultProfile,
   isAction,
@@ -109,6 +113,38 @@ export function environmentalURL(location: Location, mode: DataMode) {
   });
   return "/api/air-quality?" + params;
 }
+
+function readSavedAir(key: string): Environment | null {
+  try {
+    const saved: unknown = JSON.parse(
+      sessionStorage.getItem(PREFIX + "last-air") || "null",
+    );
+    if (
+      objectLike(saved) &&
+      saved.key === key &&
+      validEnvironment(saved.env) &&
+      saved.env.mode === "live" &&
+      canReuseLiveSnapshot(saved.env)
+    )
+      return saved.env;
+  } catch {
+    // Storage may be disabled or contain an older format.
+  }
+  return null;
+}
+
+function saveAir(key: string, env: Environment) {
+  try {
+    sessionStorage.setItem(PREFIX + "last-air", JSON.stringify({ key, env }));
+  } catch {
+    // Live readings still work when storage is unavailable.
+  }
+}
+
+const LIVE_REQUEST_TIMEOUT_MS = 15_000;
+const modelFreshFor = (env: Environment) =>
+  Date.parse(env.updatedAt) + STALE_MODEL_AGE_MS - Date.now();
+
 function useAir(location: Location, mode: DataMode) {
   const [result, setResult] = useState<{
     key: string;
@@ -116,6 +152,7 @@ function useAir(location: Location, mode: DataMode) {
     error: boolean;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const handledRefresh = useRef(0);
   const key = environmentalURL(location, mode);
   const demo = useMemo(
     () => (mode === "demo" ? demoEnvironment(location) : null),
@@ -123,48 +160,79 @@ function useAir(location: Location, mode: DataMode) {
   );
   useEffect(() => {
     if (mode === "demo") return;
-    const controller = new AbortController();
+    const forceRefresh = attempt !== handledRefresh.current;
+    handledRefresh.current = attempt;
+    let disposed = false;
+    let activeRequest: AbortController | undefined;
+    let timer: number | undefined;
+    const scheduleRefresh = (wait: number) => {
+      timer = window.setTimeout(() => {
+        setResult((current) => {
+          if (
+            !current?.env ||
+            current.key !== key ||
+            current.env.stale ||
+            modelFreshFor(current.env) > 0
+          )
+            return current;
+          return { ...current, env: { ...current.env, stale: true } };
+        });
+        void update();
+      }, wait);
+    };
     const update = async () => {
+      const request = new AbortController();
+      activeRequest = request;
+      const timeout = window.setTimeout(
+        () => request.abort(),
+        LIVE_REQUEST_TIMEOUT_MS,
+      );
+      let nextRefresh = LIVE_REFRESH_MS;
       try {
         const response = await fetch(key, {
-          signal: controller.signal,
+          signal: request.signal,
           cache: "no-store",
         });
         if (!response.ok) throw Error();
         const env: unknown = await response.json();
         if (!validEnvironment(env) || env.mode !== "live") throw Error();
-        if (!controller.signal.aborted) {
-          try {
-            sessionStorage.setItem(
-              PREFIX + "last-air",
-              JSON.stringify({ key, env }),
-            );
-          } catch {}
-          setResult({ key, env, error: false });
-        }
+        if (disposed) return;
+        const freshFor = modelFreshFor(env);
+        const snapshot = freshFor <= 0 ? { ...env, stale: true } : env;
+        if (!snapshot.stale) nextRefresh = Math.min(nextRefresh, freshFor);
+        saveAir(key, snapshot);
+        setResult({ key, env: snapshot, error: false });
       } catch {
-        if (controller.signal.aborted) return;
-        let env: Environment | null = null;
-        try {
-          const saved = JSON.parse(
-            sessionStorage.getItem(PREFIX + "last-air") || "null",
-          );
-          if (
-            saved?.key === key &&
-            validEnvironment(saved.env) &&
-            saved.env.mode === "live" &&
-            canReuseLiveSnapshot(saved.env)
-          )
-            env = { ...saved.env, stale: true };
-        } catch {}
-        setResult({ key, env, error: true });
+        if (disposed) return;
+        const saved = readSavedAir(key);
+        const stale = saved ? { ...saved, stale: true } : null;
+        if (stale) saveAir(key, stale);
+        setResult({ key, env: stale, error: true });
+      } finally {
+        window.clearTimeout(timeout);
+        activeRequest = undefined;
+        if (!disposed) scheduleRefresh(nextRefresh);
       }
     };
-    void update();
-    const timer = window.setInterval(update, 15 * 60 * 1000);
+    const saved = forceRefresh ? null : readSavedAir(key);
+    if (saved && !saved.stale) {
+      const wait = Math.min(
+        Date.parse(saved.fetchedAt) + LIVE_REFRESH_MS - Date.now(),
+        modelFreshFor(saved),
+        LIVE_REFRESH_MS,
+      );
+      if (wait > 0) {
+        queueMicrotask(() => {
+          if (!disposed) setResult({ key, env: saved, error: false });
+        });
+        scheduleRefresh(wait);
+      }
+    }
+    if (timer === undefined) void update();
     return () => {
-      controller.abort();
-      window.clearInterval(timer);
+      disposed = true;
+      activeRequest?.abort();
+      window.clearTimeout(timer);
     };
   }, [mode, key, attempt]);
   const refresh = () => {

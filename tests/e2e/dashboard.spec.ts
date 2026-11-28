@@ -1,4 +1,22 @@
 import { test, expect } from "@playwright/test";
+import { demoEnvironment } from "../../src/environment/demo";
+import {
+  DEFAULT_LOCATION,
+  STALE_MODEL_AGE_MS,
+  type Environment,
+} from "../../src/environment/types";
+
+function liveSnapshot(aqi: number): Environment {
+  const now = new Date().toISOString();
+  return {
+    ...demoEnvironment(DEFAULT_LOCATION),
+    mode: "live",
+    source: "Open-Meteo test snapshot",
+    aqi,
+    updatedAt: now,
+    fetchedAt: now,
+  };
+}
 
 test("Delhi demonstration labels its data, displays six pollutants and switches forecast views", async ({
   page,
@@ -12,6 +30,16 @@ test("Delhi demonstration labels its data, displays six pollutants and switches 
     "demo",
   );
   await expect(page.getByText(/Demo estimate/)).toBeVisible();
+  for (const pollutant of [
+    "Fine particles",
+    "Coarse particles",
+    "Nitrogen dioxide",
+    "Ozone",
+    "Sulphur dioxide",
+    "Carbon monoxide",
+  ]) {
+    await expect(page.getByText(pollutant, { exact: true })).toBeVisible();
+  }
   await page.getByRole("button", { name: "3 days", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "3 days", exact: true }),
@@ -47,6 +75,116 @@ test("location selection, live failure and manual demo recovery", async ({
     "demo",
   );
   await expect(page.getByText(/Demo estimate/)).toBeVisible();
+});
+
+test("reuses the latest live estimate across pages and still refreshes on request", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/air-quality?**", (route) => {
+    requests++;
+    return route.fulfill({ json: liveSnapshot(41 + requests) });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Data mode" }).selectOption("live");
+  await expect(page.getByText("42", { exact: true })).toBeVisible();
+  await page
+    .getByRole("link", { name: "Daily Planner", exact: true })
+    .first()
+    .click();
+  await expect(page.getByText(/Model estimate · 42 US AQI/)).toBeVisible();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("42", { exact: true })).toBeVisible();
+  expect(requests).toBe(1);
+
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("43", { exact: true })).toBeVisible();
+  expect(requests).toBe(2);
+});
+
+test("times out a stalled forecast and keeps the fallback stale across pages", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let requests = 0;
+  await page.route("**/api/air-quality?**", (route) => {
+    requests++;
+    if (requests === 1) return route.fulfill({ json: liveSnapshot(42) });
+    if (requests === 2) return;
+    return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Data mode" }).selectOption("live");
+  await expect(page.getByText("42", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(() => requests).toBe(2);
+  await page.clock.fastForward(16_000);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Showing the last cached model" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Daily Planner", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByText(/Older model estimate · 42 US AQI/),
+  ).toBeVisible();
+  expect(requests).toBe(3);
+});
+
+test("refreshes a live estimate at its model freshness deadline", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/air-quality?**", (route) => {
+    const snapshot = liveSnapshot(42 + requests++);
+    return route.fulfill({
+      json:
+        requests === 1
+          ? {
+              ...snapshot,
+              updatedAt: new Date(
+                Date.now() - STALE_MODEL_AGE_MS + 4_000,
+              ).toISOString(),
+            }
+          : snapshot,
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Data mode" }).selectOption("live");
+  await expect(page.getByText("42", { exact: true })).toBeVisible();
+  await expect(page.getByText("43", { exact: true })).toBeVisible({
+    timeout: 8_000,
+  });
+  expect(requests).toBe(2);
+});
+
+test("shows hazardous-smog precautions in English and Hindi", async ({
+  page,
+}) => {
+  let aqi = 301;
+  await page.route("**/api/air-quality?**", (route) =>
+    route.fulfill({ json: liveSnapshot(aqi) }),
+  );
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Data mode" }).selectOption("live");
+  await expect(
+    page.getByText("Hazardous air today.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Avoid outdoor physical activity/)).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Interface language" })
+    .selectOption("hi");
+  await expect(
+    page.getByText("आज हवा ख़तरनाक है।", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/बाहर शारीरिक गतिविधि से बचें/)).toBeVisible();
+  aqi = 201;
+  await page.getByRole("button", { name: "ताज़ा करें", exact: true }).click();
+  await expect(
+    page.getByText("आज हवा बहुत अस्वास्थ्यकर है।", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/बाहर लंबे समय तक मेहनत से बचें/)).toBeVisible();
 });
 
 test("personalization persists, language and theme switch, and reset clears local data", async ({

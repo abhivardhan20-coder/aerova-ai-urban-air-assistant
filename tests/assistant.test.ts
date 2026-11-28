@@ -118,6 +118,31 @@ describe("grounded assistant", () => {
     expect(encoded).not.toContain("90%");
     expect(encoded).toContain("Delhi");
   });
+  it("redacts Hindi digits, Unicode email addresses and hidden characters before inference", () => {
+    const context = buildContext(
+      ask({
+        lang: "hi",
+        question: "फ़ोन +९१ ९८७६५–४३२१०, ईमेल नील@example.भारत। धुआँ कैसे घटाएँ?",
+        history: [
+          { role: "user", text: "ईमेल a\u200C@exam\u200Dple.test" },
+          { role: "assistant", text: "१२.९७१६, ७७.५९४६" },
+          { role: "user", text: "+12.9716241, +77.5946" },
+          { role: "user", text: "١٢٫٩٧١٦، ٧٧٫٥٩٤٦" },
+        ],
+      }),
+      environment,
+    ).providerInput;
+    expect(context.question).toContain("[number removed]");
+    expect(context.question).toContain("[contact removed]");
+    expect(context.question).toContain("धुआँ कैसे घटाएँ?");
+    expect(context.recent.map(({ text }) => text)).toEqual([
+      "ईमेल [contact removed]",
+      "[coordinates removed]",
+      "[coordinates removed]",
+      "[coordinates removed]",
+    ]);
+  });
+
   it("uses future nonmissing model hours for a relative window and withholds stale windows", async () => {
     const result = await answerQuestion(ask(), async () => environment, null);
     expect(result.answer.environmentalContext).toContain("172");

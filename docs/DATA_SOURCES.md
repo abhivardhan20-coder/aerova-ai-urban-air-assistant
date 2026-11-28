@@ -4,7 +4,7 @@ AEROVA reports the US Air Quality Index supplied by Open-Meteo. Live air and wea
 
 ## Source register
 
-The following primary sources were checked on 26 November 2026. The API documentation and licence pages are maintained online and do not specify a single publication date.
+The following primary sources were checked from 26 to 28 November 2026. The API documentation and licence pages are maintained online and do not specify a single publication date.
 
 | ID | Source and scope | How AEROVA uses it | Limitation |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ The following primary sources were checked on 26 November 2026. The API document
 | ENV-CAMS | Copernicus Atmosphere Monitoring Service, implemented by ECMWF, global and European products | Attribution for the atmospheric composition fields distributed by Open-Meteo | The global forecast runs twice daily. A new hourly validity time may belong to an existing model run. The European product uses the CAMS ENSEMBLE data providers. [Global dataset](https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts?tab=overview), [European ensemble documentation and contributors](https://confluence.ecmwf.int/spaces/CKB/pages/202173092/CAMS+Regional+European+air+quality+analysis+and+forecast+data+documentation) |
 | ENV-WEATHER | Open-Meteo Weather Forecast API, worldwide | Current temperature and relative humidity at 2 m and wind speed at 10 m | Open-Meteo selects a weather model appropriate to the coordinates. Air and weather use independent grids and update schedules. [Weather API](https://open-meteo.com/en/docs) |
 | ENV-GEO | Open-Meteo Geocoding API with GeoNames, worldwide | City and locality search, administrative area, country, representative coordinates and IANA time zone | Similar names may identify different places. Coordinates represent a locality and are rounded to two decimal places. Language coverage varies. [Geocoding API](https://open-meteo.com/en/docs/geocoding-api), [GeoNames attribution](https://www.geonames.org/export/) |
-| ENV-AQI | US EPA / AirNow, US reporting standard | Names and inclusive boundaries for the six US AQI categories | Use this standard wherever the app displays Open-Meteo US AQI. Indian authorities may report the same area under India's National AQI using other thresholds. [AirNow AQI basics](https://www.airnow.gov/aqi/aqi-basics/) |
+| ENV-AQI | US EPA / AirNow, US reporting standard | The six US AQI categories and severity-based outdoor precautions in Overview and Family Care | Use this standard wherever the app displays Open-Meteo US AQI. Indian authorities may report the same area under India's National AQI using other thresholds. [AirNow AQI basics](https://www.airnow.gov/aqi/aqi-basics/) · [Particle pollution activity guide](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf) |
 
 ## Variables and units
 
@@ -46,6 +46,7 @@ The air request asks for current US AQI and six pollutants plus four local calen
 
 - `updatedAt` is the time represented by the air estimate. `fetchedAt` is the time AEROVA obtained the response. Neither is a station sampling time or a model initialization time.
 - The server reuses a location snapshot for 15 minutes and coalesces concurrent requests. When model age exceeds two hours the data becomes stale. After a failed refresh, a prior snapshot carries its original times and a stale flag. The next retry can occur after one minute. At 24 hours of model or retrieval age it expires.
+- The browser also reuses a recent forecast for the same city in the current tab within the server's freshness window. Manual refresh checks the server immediately.
 - A weather outage leaves the air snapshot usable with weather values unavailable. Missing hourly values remain gaps. A failed air request with no usable cached snapshot returns HTTP 503. Live mode always retains its own provenance.
 - Air and geocoding caches retain up to 256 entries each per server instance. Place search reuses a match for one day, or up to seven days on failure. Digests of normalized search strings serve as the cache keys. Coordinate requests are rounded to two decimal places before transmission. Independent instances have independent caches.
 - Provider URLs come from a fixed HTTPS allowlist. Redirects are blocked. Requests have a 3.2-second deadline per attempt and an upstream response size limit of 256 KiB. A network failure, HTTP 408 or a server error can trigger one retry after 150 ms. An upstream rate limit ends that attempt sequence.

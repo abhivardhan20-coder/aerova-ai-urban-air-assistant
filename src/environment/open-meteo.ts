@@ -4,6 +4,7 @@ import {
   isTimeZone,
   MAX_CLOCK_SKEW_MS,
   MAX_SNAPSHOT_AGE_MS,
+  STALE_MODEL_AGE_MS,
   type Environment,
   type Location,
 } from "./types";
@@ -32,7 +33,6 @@ const fields = {
   co: "carbon_monoxide",
 } as const;
 const hour = 3_600_000;
-export const STALE_MODEL_AGE = 2 * hour;
 
 function unavailable(): HttpError {
   return new HttpError(
@@ -207,7 +207,7 @@ export function normalizeAir(
   return {
     mode: "live",
     source: "Open-Meteo · Copernicus CAMS model estimates",
-    stale: now - time > STALE_MODEL_AGE,
+    stale: now - time > STALE_MODEL_AGE_MS,
     timezone: isTimeZone(data.timezone) ? data.timezone : fallbackZone,
     updatedAt: new Date(time).toISOString(),
     fetchedAt: new Date(now).toISOString(),
@@ -226,7 +226,7 @@ function normalizeWeather(raw: unknown, now: number): Environment["weather"] {
   if (
     data.error ||
     time === null ||
-    now - time > STALE_MODEL_AGE ||
+    now - time > STALE_MODEL_AGE_MS ||
     time > now + MAX_CLOCK_SKEW_MS
   )
     return { temp: null, humidity: null, wind: null };

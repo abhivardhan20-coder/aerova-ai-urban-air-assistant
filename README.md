@@ -10,6 +10,8 @@ Aerova helps urban households interpret outdoor air quality, adapt daily routine
 
 > Create a GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution. The application should suggest low-emission daily routines, indoor air quality hacks, and sustainable alternatives tailored to their location and lifestyle, while clearly explaining the direct impact of their choices.
 
+**[Competition traceability matrix](docs/REQUIREMENTS_TRACEABILITY.md)** · [Six-category engineering audit](docs/EVALUATION_REPORT.md) · [Demo walkthrough](docs/SUBMISSION.md#demo-narration--approximately-2-minutes-45-seconds)
+
 ## What to try
 
 | Challenge requirement | Where it works | How to verify |
@@ -22,8 +24,6 @@ Aerova helps urban households interpret outdoor air quality, adapt daily routine
 | Sustainable alternatives and direct impact | Sustainable Travel compares scenarios. Impact Tracker counts confirmed actions and estimates. | Compare solo driving with a carpool, confirm a return trip and export your report. |
 | Communities | Community generates a seven-day action plan, shares a local briefing and estimates a carpool scenario. | Choose an apartment society, generate a plan, tick an action and download the checklist. |
 | Location-aware personalization | City search, approximate geolocation, saved cities and comparisons. | Change cities and compare results. Run the geocoding and location selection tests. |
-
-The full [traceability matrix](docs/REQUIREMENTS_TRACEABILITY.md) links source, named tests and demo steps.
 
 ## Run locally
 
@@ -77,7 +77,7 @@ npm run audit:source
 npm audit
 ```
 
-The release passed 110 unit and integration tests and 15 Chromium tests. Core logic reached 96.01% statement and 91.36% branch coverage. The public Sites smoke test verified live Delhi air data and Gemini 3.5 Flash-Lite responses for English and Hindi households and a seven-day community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
+The production build passed 111 unit and integration tests and all 22 Chromium journeys. Core logic reached 96.02% statement and 91.36% branch coverage. The public Sites smoke test verifies live Delhi air data and Gemini 3.5 Flash-Lite responses for English and Hindi households and a seven-day community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
 
 Security controls include bounded inputs, server-only credentials, fixed upstream destinations, timeouts, per-process abuse limits, validated model output and a hash-based production Content Security Policy. The browser renders AI output as text and draws evidence links from a curated catalog. [Security](SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
 

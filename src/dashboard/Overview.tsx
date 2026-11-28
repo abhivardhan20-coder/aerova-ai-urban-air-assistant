@@ -30,6 +30,8 @@ import {
   type Location,
 } from "@/environment/types";
 import { demoEnvironment } from "@/environment/demo";
+import { outdoorAdvice, smogLevel } from "@/domain/family";
+import { bi } from "@/domain/shared";
 import { LocationPicker } from "@/ui/LocationPicker";
 import { Modal } from "@/ui/Modal";
 import Forecast from "./Forecast";
@@ -103,18 +105,21 @@ export default function Overview() {
   const aqi = env?.aqi ?? null,
     category = aqiCategory(aqi),
     col = levels[category],
-    smog = aqi !== null && aqi >= 151 && !env?.stale;
+    level = smogLevel(env?.stale ? null : aqi);
+  const severe = level === "extreme" || level === "very";
   const family =
     profile.household === "children" ||
     profile.household === "multigenerational";
-  const title = smog
-    ? hi
-      ? "आज बाहर का समय सीमित रखें।"
-      : "Keep outdoor time light today."
-    : hi
-      ? "अपनी दिनचर्या हवा के अनुसार चुनें।"
-      : "Plan your day around the air.";
-  const advice = smog
+  const titles = {
+    extreme: bi("Hazardous air today.", "आज हवा ख़तरनाक है।"),
+    very: bi("Very unhealthy air today.", "आज हवा बहुत अस्वास्थ्यकर है।"),
+    elevated: bi("Keep outdoor time light today.", "आज बाहर का समय सीमित रखें।"),
+    general: bi("Plan your day around the air.", "अपनी दिनचर्या हवा के अनुसार चुनें।"),
+  };
+  const title = titles[severe || level === "elevated" ? level : "general"][lang];
+  const advice = severe
+    ? outdoorAdvice(aqi)[lang]
+    : level === "elevated"
     ? family
       ? hi
         ? "बच्चों का सक्रिय खेल घर में रखें और स्कूल जाने से पहले पूर्वानुमान देखें।"

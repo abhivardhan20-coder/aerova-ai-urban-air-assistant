@@ -15,6 +15,7 @@
   --soft: #54675c;
   --line: #dce2d9;
   --green: #245e4a;
+  --danger-text: #a24b40;
   --mint: #d9ecce;
   --rail: #123b31;
   --shadow: 0 3px 12px rgba(31, 54, 41, 0.035);
@@ -29,6 +30,7 @@
   --soft: #a3b7aa;
   --line: #3a5144;
   --green: #a9d2b1;
+  --danger-text: #f3a699;
   --mint: #294b3c;
   --rail: #0d2b23;
   --shadow: none;
@@ -1162,7 +1164,7 @@ select {
   background: var(--subtle);
 }
 .button.danger {
-  color: #a24b40;
+  color: var(--danger-text);
 }
 .button.danger-fill {
   background: #904334;

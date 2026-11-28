@@ -23,7 +23,7 @@ export function familyGroup(
   return "adult";
 }
 export function smogLevel(aqi: number | null) {
-  if (!within(aqi, 0, 1000)) return "unknown";
+  if (!within(aqi, 0, Infinity)) return "unknown";
   const n = Math.round(aqi);
   if (n >= 301) return "extreme";
   if (n >= 201) return "very";
@@ -83,10 +83,14 @@ const publicAdvice = {
     "बाहर शारीरिक गतिविधि से बचें। मेहनत कम रखें और उपलब्ध सबसे स्वच्छ अंदरूनी जगह में रहें।",
   ),
 };
+export function outdoorAdvice(aqi: number | null) {
+  return publicAdvice[smogLevel(aqi)];
+}
+
 export function familyActions(group: Group, aqi: number | null) {
   return [
     { id: group, text: personal[group] },
-    { id: "outdoors", text: publicAdvice[smogLevel(aqi)] },
+    { id: "outdoors", text: outdoorAdvice(aqi) },
     {
       id: "house",
       text: bi(
