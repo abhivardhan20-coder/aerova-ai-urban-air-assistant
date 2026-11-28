@@ -1,6 +1,6 @@
 # Deployment
 
-The public repository name is reserved. Source publication and Render deployment await explicit authorization. The local checkout contains the complete build, test suite, licensed model configuration and submission materials.
+The source, CI workflow and submission materials are public. [AEROVA AI on GitHub](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
 
 The deployment artifact was built and smoke-tested locally. Docker startup on a hosted instance and anonymous public HTTPS verification are release gates.
 
