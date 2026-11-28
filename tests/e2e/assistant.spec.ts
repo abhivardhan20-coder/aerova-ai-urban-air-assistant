@@ -29,9 +29,9 @@ test("shows urgent help without sending symptom text to the assistant endpoint",
   await page.goto("/assistant");
   await page.getByLabel("Your question").fill("I cannot breathe");
   await page.getByRole("button", { name: "Send question" }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    "Call your local emergency service",
-  );
+  await expect(
+    page.getByRole("article", { name: "Urgent help" }).getByRole("alert"),
+  ).toContainText("Call your local emergency service");
   expect(assistantCalls).toBe(0);
 });
 test("updates a community carpool projection and exports checked actions", async ({

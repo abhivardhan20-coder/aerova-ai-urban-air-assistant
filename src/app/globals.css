@@ -1539,6 +1539,14 @@ select {
   }
   .breadcrumb {
     gap: 6px;
+    min-width: 0;
+  }
+  .breadcrumb strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .breadcrumb .mobile-menu {
+    flex: none;
   }
   .crumb-root,
   .crumb-arrow {
@@ -1748,6 +1756,9 @@ select {
 @media (max-width: 380px) {
   .topbar {
     padding-inline: 9px;
+  }
+  .breadcrumb strong {
+    display: none;
   }
   .page-body {
     padding-inline: 12px;

@@ -17,10 +17,18 @@ const cachedHeaders = (source: Headers) => {
   return h;
 };
 function acceptsGzip(request: Request) {
-  return request.headers.get("Accept-Encoding")?.split(",").some(entry => {
-    const [coding, quality] = entry.trim().toLowerCase().split(";", 2);
-    return coding.trim() === "gzip" && (!quality || Number(quality.trim().slice(2)) > 0);
-  }) ?? false;
+  return (
+    request.headers
+      .get("Accept-Encoding")
+      ?.split(",")
+      .some((entry) => {
+        const [coding, quality] = entry.trim().toLowerCase().split(";", 2);
+        return (
+          coding.trim() === "gzip" &&
+          (!quality || Number(quality.trim().slice(2)) > 0)
+        );
+      }) ?? false
+  );
 }
 export default {
   async fetch(request: Request, env?: Record<string, string>) {
@@ -36,7 +44,9 @@ export default {
       "OPEN_METEO_API_KEY",
       "AEROVA_AI_PROVIDER",
     ]) {
-      if (env) runtime.process.env[key] = typeof env[key] === "string" ? env[key] : undefined;
+      if (env)
+        runtime.process.env[key] =
+          typeof env[key] === "string" ? env[key] : undefined;
     }
     const identifier = url.pathname.replace(/\/$/, "") || "/";
     const endpoint = Object.hasOwn(routes, identifier)
@@ -64,9 +74,10 @@ export default {
     const headers = new Headers({
       ...security,
       "Content-Type": item[0],
-      "Cache-Control": found && identifier.startsWith("/_next/static/")
-        ? "public, max-age=31536000, immutable"
-        : "no-cache",
+      "Cache-Control":
+        found && identifier.startsWith("/_next/static/")
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
       Vary: "Accept-Encoding",
     });
     const gzip = acceptsGzip(request);
@@ -74,8 +85,14 @@ export default {
     if (request.method === "HEAD")
       return new Response(null, { status: found ? 200 : 404, headers });
     const bytes = Uint8Array.from(atob(item[1]), (c) => c.charCodeAt(0));
-    const body = gzip ? bytes : new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    const options = { status: found ? 200 : 404, headers, encodeBody: "manual" };
+    const body = gzip
+      ? bytes
+      : new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const options = {
+      status: found ? 200 : 404,
+      headers,
+      encodeBody: "manual",
+    };
     return new Response(body, options);
   },
 };

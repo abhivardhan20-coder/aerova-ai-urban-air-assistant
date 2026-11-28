@@ -412,7 +412,10 @@ describe("provider and HTTP boundaries", () => {
     const hit = vi.fn(async () =>
       Response.json({
         choices: [
-          { finish_reason: "stop", message: { content: '{"actions":[]}' } },
+          {
+            finish_reason: "stop",
+            message: { content: '{"choice":"ventilation"}' },
+          },
         ],
       }),
     );
@@ -421,12 +424,60 @@ describe("provider and HTTP boundaries", () => {
       AEROVA_AI_PROVIDER: "lmstudio",
       LM_STUDIO_MODEL: "test-local",
     });
-    expect(await p?.generate(context(), false)).toEqual({ actions: [] });
+    const input = context();
+    const source = input.guidance.find(
+      (action) => action.id === "ventilation",
+    )?.source;
+    expect(
+      ((await p?.generate(input, false)) as { actions: unknown[] }).actions[0],
+    ).toEqual({
+      id: "ventilation",
+      source,
+      note: "",
+    });
     const [url, init] = hit.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://127.0.0.1:1234/v1/chat/completions");
     expect(JSON.parse(String(init.body)).response_format.type).toBe(
       "json_schema",
     );
+  });
+  it("uses the local model's verified coordination choice in a complete community week", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: '{"choice":"facilities"}' },
+            },
+          ],
+        }),
+      ),
+    );
+    const provider = configuredProvider({
+      AEROVA_AI_PROVIDER: "lmstudio",
+      LM_STUDIO_MODEL: "test-local",
+    });
+    expect(provider).not.toBeNull();
+    const req = ask({
+      focus: {
+        kind: "community",
+        facts: {
+          group: "apartment",
+          focus: "idling",
+          budget: "low",
+          members: 80,
+        },
+      },
+    });
+    const result = await answerQuestion(req, async () => environment, provider);
+    expect(result.origin).toBe("lmstudio");
+    expect(result.answer.week).toHaveLength(7);
+    expect(result.answer.week?.[1]).toEqual({
+      task: "idling",
+      team: "facilities",
+    });
   });
   it("requests structured local Ollama output with streaming disabled", async () => {
     const hit = vi.fn(async () =>

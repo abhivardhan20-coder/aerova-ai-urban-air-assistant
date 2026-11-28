@@ -80,7 +80,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.headersTimeout = 15000;
 server.requestTimeout = 120000;
-server.listen(port, process.env.AEROVA_BIND || "0.0.0.0", () =>
+server.listen(port, process.env.AEROVA_BIND || "127.0.0.1", () =>
   console.log("Aerova listening on port " + port),
 );
 for (const name of ["SIGINT", "SIGTERM"])

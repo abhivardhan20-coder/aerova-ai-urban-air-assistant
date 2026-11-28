@@ -2,8 +2,7 @@
 
 ## Project links
 
-- [Public source repository](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant)
-- [Deployment and verification status](DEPLOYMENT.md)
+Verified public links can be added after release. [Deployment and verification status](DEPLOYMENT.md)
 
 ## Demo narration · approximately 2 minutes 45 seconds
 
@@ -33,7 +32,7 @@ AEROVA AI helps Indian urban households act on winter smog. The bilingual app co
 
 ## Generative AI services utilized
 
-AEROVA AI integrates Gemini 3.5 Flash-Lite through server-side structured generation and supports local inference through an OpenAI-compatible runtime. It grounds English and Hindi answers in regional outdoor model data, an evidence catalog and broad household preferences. The model ranks verified actions, chooses applicable adaptations and can organize seven-day community plans. The server validates action and source IDs and caps retries. The planner and simulator calculate time windows, exposure proxies and operational CO₂e independently. Generated explanations use this verified context. An unavailable model returns clearly labelled cited guidance. See deployment verification for the model exercised by the release.
+AEROVA AI uses SmolLM2-360M-Instruct with llama.cpp for local structured inference and includes a Gemini 3.5 Flash-Lite adapter. The assistant uses regional outdoor model data, an evidence catalog and broad household preferences in English and Hindi. Small-model inference selects a priority action or a lead team for a community campaign. The server validates choices and constructs the seven-day checklist from trusted tasks. The planner and simulator independently calculate time windows, exposure proxies and operational CO₂e. An unavailable provider returns labelled cited guidance. Test evidence lists the configurations exercised.
 
 ## LinkedIn draft
 
@@ -45,4 +44,4 @@ Under the hood, Next.js and TypeScript separate the planner and environmental ca
 
 My goal is to help households make better-informed choices with the time, budget and transport options they already have.
 
-[Explore the source](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant) · [Project deployment and demo details](https://github.com/abhivardhan20-coder/aerova-ai-urban-air-assistant/blob/main/docs/DEPLOYMENT.md)
+Add the verified public repository and application links after publication.

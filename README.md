@@ -74,7 +74,9 @@ npm run audit:source
 npm audit
 ```
 
-The verification report lists actual [test, browser and deployment results](docs/TESTING.md) and the [six-category evaluation](docs/EVALUATION_REPORT.md). Security controls include bounded inputs, server-only credentials, fixed upstream destinations, timeouts, per-process abuse limits, validated model output and a hash-based production Content Security Policy for application scripts. The browser renders AI output as text and draws evidence links from a curated catalog. [Security](SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
+The local release passed 107 unit and integration tests and 15 Chromium tests. Core logic reached 96.69% statement and 91.17% branch coverage. A live smoke test retrieved Delhi city and air data from Open-Meteo and used SmolLM2 through llama.cpp for English and Hindi household answers and a community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
+
+Security controls include bounded inputs, server-only credentials, fixed upstream destinations, timeouts, per-process abuse limits, validated model output and a hash-based production Content Security Policy. The browser renders AI output as text and draws evidence links from a curated catalog. [Security](SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
 
 ## Deployment
 

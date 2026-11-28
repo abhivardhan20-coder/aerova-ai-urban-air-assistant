@@ -4,18 +4,26 @@ Run `npm run coverage` for deterministic and integration tests. Coverage targets
 
 | Check | Observed result |
 | --- | --- |
-| Unit and integration | 106 tests passed in seven files on Windows with Node 25. |
+| Unit and integration | 107 tests passed in seven files on Windows with Node 25. |
 | Critical logic coverage | 96.69% statements, 91.17% branches, 98.94% functions and 98.52% lines. |
-| Type check | `tsc --noEmit` exited successfully. |
-| Dependency audit | `npm audit --audit-level=low` returned zero known advisories after updating the build dependency. |
-| Live data | Local production API returned HTTP 200, 96 modeled forecast hours and Delhi US AQI 199 for 27 Nov 2026 07:30 IST. This is one time-stamped provider model estimate. |
+| Type check and lint | `npm run typecheck` and `npm run lint` exited successfully. |
+| Production packaging | `npm run build:site` prerendered nine experience pages, secured inline scripts with SHA-256 CSP hashes and bundled three API handlers. |
+| Dependency audit | `npm audit --audit-level=low` returned zero known advisories. |
+| Real environmental services | On 28 Nov 2026 the production API returned HTTP 200 for New Delhi city search, live and demo data. Live had 96 modeled hours and US AQI 246, valid at 14:30 IST. The separately requested demo returned the fixed sample 168. |
+| Real local inference | SmolLM2-360M-Instruct Q4_K_M via llama.cpp returned a validated action selection for English demo (942 ms) and Hindi live (1,151 ms), plus a validated seven-day community plan with its lead selected by the model (1,321 ms). |
+| Chromium | 15 of 15 journeys passed against the packaged release. The largest run completed in 24.4 s. |
+| Accessibility | The overview axe checks found zero automated WCAG-tagged violations in EN light and HI dark. Verified widths were 1920, 1366, 768, 390 and 360 px. All five household tools also fit a 320 px Hindi dark-mode viewport. |
 
 ## Browser journeys
 
-Build the app, install Chromium and run `npm run e2e`. By default, Playwright starts the production server. An existing server can be tested via `AEROVA_TEST_URL`. `AEROVA_BROWSER` optionally selects an existing Chromium executable. The test configuration retains traces on failure and writes captures outside source control.
+Build the app, install Chromium and run `npm run e2e`. By default, Playwright starts the production server. Set `AEROVA_TEST_WORKER=1` for the packaged Worker after `npm run build:site`. An existing server can be tested via `AEROVA_TEST_URL`. `AEROVA_BROWSER` optionally selects an existing Chromium executable. Traces and responsive screenshots are kept outside source control.
 
 The suite contains the dashboard and location journeys, optional profile and reset, mobile navigation, forecast failure, chat, urgent symptom routing, the community export, planner, indoor assessment, travel comparison, family plan and reminder, impact reports, and visual accessibility checks across five screen sizes. It uses deterministic sample or controlled data for reproducible calculations. See [traceability](REQUIREMENTS_TRACEABILITY.md).
 
-## Release investigation
+## Mobile lab performance
 
-The public URL and independent release verification belong in [Deployment](DEPLOYMENT.md). Local or lab metrics describe only their run conditions. Current live-model responses, host cold starts and provider availability vary.
+Three fresh Chromium contexts at 390 × 844 with 4× CPU slowdown, 1.6 Mbps downlink, 150 ms configured latency and the browser cache disabled. The app ran on loopback. The English demo overview transferred 211,857 bytes of encoded response bodies per run. Largest Contentful Paint was 2.07, 2.38 and 2.85 seconds, and Cumulative Layout Shift was 0 across all runs. These figures are reproducible with `node scripts/browser-metrics.mjs` against the packaged server. Field metrics and Lighthouse scores remain unmeasured.
+
+## Release verification
+
+Set `AEROVA_TEST_URL` and `AEROVA_REQUIRE_AI=1` and run `node scripts/smoke.mjs` to verify live data, grounded bilingual inference and the community workflow. The inference run used checksum `2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2` for the model weights. Gemini and Ollama were verified with controlled adapter tests. Current provider values, inference latency and cold starts vary by time and host. [Publication status](DEPLOYMENT.md)
