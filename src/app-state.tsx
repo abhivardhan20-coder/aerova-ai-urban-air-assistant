@@ -15,6 +15,8 @@ import {
 import {
   DEFAULT_LOCATION,
   canReuseLiveSnapshot,
+  isDataMode,
+  validEnvironment,
   type DataMode,
   type Environment,
   type Location,
@@ -25,7 +27,6 @@ import {
   isAction,
   isLocation,
   isProfile,
-  objectLike,
   restore,
   type ActionEntry,
   type Profile,
@@ -84,7 +85,6 @@ export function useStored<T>(
   );
   return [value, set];
 }
-const modeGuard = (v: unknown): v is DataMode => v === "demo" || v === "live";
 const langGuard = (v: unknown): v is Language => v === "en" || v === "hi";
 const themeGuard = (v: unknown): v is "light" | "dark" =>
   v === "light" || v === "dark";
@@ -108,47 +108,6 @@ export function environmentalURL(location: Location, mode: DataMode) {
     mode,
   });
   return "/api/air-quality?" + params;
-}
-export function validEnvironment(v: unknown): v is Environment {
-  const measurement = (n: unknown) =>
-    n === null || (typeof n === "number" && Number.isFinite(n));
-  if (
-    !objectLike(v) ||
-    !modeGuard(v.mode) ||
-    typeof v.stale !== "boolean" ||
-    typeof v.source !== "string" ||
-    ![v.updatedAt, v.fetchedAt].every(
-      (t) => typeof t === "string" && Number.isFinite(Date.parse(t)),
-    ) ||
-    typeof v.timezone !== "string" ||
-    !measurement(v.aqi) ||
-    !objectLike(v.pollutants) ||
-    !objectLike(v.weather) ||
-    !Array.isArray(v.hourly) ||
-    v.hourly.length > 300
-  )
-    return false;
-  const pollutants = v.pollutants,
-    weather = v.weather;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: v.timezone });
-  } catch {
-    return false;
-  }
-  return (
-    ["pm25", "pm10", "no2", "o3", "so2", "co"].every((k) =>
-      measurement(pollutants[k]),
-    ) &&
-    ["temp", "humidity", "wind"].every((k) => measurement(weather[k])) &&
-    v.hourly.every(
-      (h) =>
-        objectLike(h) &&
-        typeof h.time === "string" &&
-        Number.isFinite(Date.parse(h.time)) &&
-        measurement(h.aqi) &&
-        measurement(h.pm25),
-    )
-  );
 }
 function useAir(location: Location, mode: DataMode) {
   const [result, setResult] = useState<{
@@ -226,7 +185,7 @@ function useAppValue() {
     isLocation,
   );
   const [saved, setSaved] = useStored("locations", noLocations, locationsGuard);
-  const [mode, setMode] = useStored<DataMode>("mode", "demo", modeGuard);
+  const [mode, setMode] = useStored<DataMode>("mode", "demo", isDataMode);
   const [lang, setLang] = useStored<Language>("lang", "en", langGuard);
   const [theme, setTheme] = useStored<"light" | "dark">(
     "theme",

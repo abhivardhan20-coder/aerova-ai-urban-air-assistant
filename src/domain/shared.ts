@@ -5,6 +5,9 @@ export interface Bilingual {
 }
 export const bi = (en: string, hi: string): Bilingual => ({ en, hi });
 
+export const objectLike = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 export function within(
   value: unknown,
   minimum: number,

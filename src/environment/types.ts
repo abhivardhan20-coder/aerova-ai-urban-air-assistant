@@ -1,4 +1,8 @@
+import { objectLike } from "@/domain/shared";
+
 export type DataMode = "live" | "demo";
+export const isDataMode = (v: unknown): v is DataMode =>
+  v === "demo" || v === "live";
 
 export interface Location {
   name: string;
@@ -31,6 +35,48 @@ export interface Environment {
     wind: number | null;
   };
   hourly: { time: string; aqi: number | null; pm25: number | null }[];
+}
+
+export function validEnvironment(v: unknown): v is Environment {
+  const measurement = (n: unknown) =>
+    n === null || (typeof n === "number" && Number.isFinite(n));
+  if (
+    !objectLike(v) ||
+    !isDataMode(v.mode) ||
+    typeof v.stale !== "boolean" ||
+    typeof v.source !== "string" ||
+    ![v.updatedAt, v.fetchedAt].every(
+      (t) => typeof t === "string" && Number.isFinite(Date.parse(t)),
+    ) ||
+    typeof v.timezone !== "string" ||
+    !measurement(v.aqi) ||
+    !objectLike(v.pollutants) ||
+    !objectLike(v.weather) ||
+    !Array.isArray(v.hourly) ||
+    v.hourly.length > 300
+  )
+    return false;
+  const pollutants = v.pollutants,
+    weather = v.weather;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: v.timezone });
+  } catch {
+    return false;
+  }
+  return (
+    ["pm25", "pm10", "no2", "o3", "so2", "co"].every((k) =>
+      measurement(pollutants[k]),
+    ) &&
+    ["temp", "humidity", "wind"].every((k) => measurement(weather[k])) &&
+    v.hourly.every(
+      (h) =>
+        objectLike(h) &&
+        typeof h.time === "string" &&
+        Number.isFinite(Date.parse(h.time)) &&
+        measurement(h.aqi) &&
+        measurement(h.pm25),
+    )
+  );
 }
 
 export const DEFAULT_LOCATION: Location = {

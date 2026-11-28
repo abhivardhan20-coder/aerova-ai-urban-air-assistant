@@ -148,6 +148,46 @@ describe("demonstration", () => {
   });
 });
 
+describe("Configured forecast backend", () => {
+  it("uses one backend request with rounded coordinates and no credentials", async () => {
+    useClock();
+    vi.stubEnv("AEROVA_FORECAST_ORIGIN", "https://forecast.example");
+    vi.stubEnv("OPEN_METEO_API_KEY", "fixture-key");
+    const location = {
+      ...DEFAULT_LOCATION,
+      name: "Private location",
+      lat: 27.6044,
+      lon: 77.1021,
+    };
+    const upstream = normalizeAir(air, location.timezone, requestTime.getTime());
+    const load = vi.fn(async () => Response.json(upstream));
+    vi.stubGlobal("fetch", load);
+
+    expect(await getEnvironment(location, "live")).toEqual(upstream);
+    expect(load).toHaveBeenCalledExactlyOnceWith(
+      "https://forecast.example/api/air-quality?lat=27.6&lon=77.1&timezone=Asia%2FKolkata&mode=live",
+      expect.objectContaining({
+        redirect: "manual",
+        credentials: "omit",
+        headers: { Accept: "application/json" },
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it("surfaces a backend rate limit without querying additional forecast hosts", async () => {
+    useClock();
+    vi.stubEnv("AEROVA_FORECAST_ORIGIN", "https://forecast.example");
+    const load = vi.fn(async () => new Response(null, { status: 429 }));
+    vi.stubGlobal("fetch", load);
+
+    await expect(
+      getEnvironment({ ...DEFAULT_LOCATION, lat: 27.7 }, "live"),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Open-Meteo adapter", () => {
   it("requests only the US AQI from fixed hosts, coalesces requests and converts units and UTC times", async () => {
     useClock();

@@ -22,9 +22,10 @@ import {
   TriangleAlert,
   Wind,
 } from "lucide-react";
-import { environmentalURL, useAerova, validEnvironment } from "@/app-state";
+import { environmentalURL, useAerova } from "@/app-state";
 import {
   aqiCategory,
+  validEnvironment,
   type Environment,
   type Location,
 } from "@/environment/types";

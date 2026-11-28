@@ -43,6 +43,7 @@ export default {
         "GEMINI_API_KEY",
         "GEMINI_MODEL",
         "OPEN_METEO_API_KEY",
+        "AEROVA_FORECAST_ORIGIN",
         "AEROVA_AI_PROVIDER",
       ]) {
         const value = env[key];

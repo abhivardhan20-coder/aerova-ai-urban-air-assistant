@@ -69,36 +69,11 @@ async function requestProvider(
     if (response?.ok) {
       try {
         return await readLimitedJson(response, 256 * 1024);
-      } catch (error) {
-        console.warn("Environmental response could not be decoded", {
-          endpoint,
-          status: error instanceof HttpError ? error.status : undefined,
-        });
+      } catch {
         throw unavailable();
       }
     }
     if (response) {
-      // Collect the upstream reason only for the public Delhi reference point.
-      const inspectReason =
-        !key &&
-        response.status === 400 &&
-        params.latitude === "28.61" &&
-        params.longitude === "77.21";
-      const upstream = inspectReason
-        ? record(await readLimitedJson(response, 8192).catch(() => null))
-        : {};
-      if (response.status < 500 || attempt === 1) {
-        console.warn("Environmental provider rejected a request", {
-          endpoint,
-          host: url.hostname,
-          status: response.status,
-          media: response.headers.get("Content-Type")?.split(";")[0],
-          reason:
-            typeof upstream.reason === "string"
-              ? upstream.reason.slice(0, 200)
-              : undefined,
-        });
-      }
       void response.body?.cancel().catch(() => undefined);
       if (response.status < 500 && response.status !== 408) break;
     }

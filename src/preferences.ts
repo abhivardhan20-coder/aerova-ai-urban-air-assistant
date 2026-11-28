@@ -1,4 +1,5 @@
 import type { Location } from "./environment/types";
+import { objectLike } from "./domain/shared";
 
 export const profileOptions = {
   household: [
@@ -70,8 +71,6 @@ export type ActionEntry = {
   co2Kg: number;
   vehicleKm: number;
 };
-export const objectLike = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 const shortText = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.length <= max;
 const bounded = (v: unknown, lo: number, hi: number): v is number =>

@@ -1,4 +1,4 @@
-import { BoundedCache, HttpError } from "@/server/http";
+import { BoundedCache, HttpError, readLimitedJson } from "@/server/http";
 import { demoEnvironment } from "./demo";
 import {
   fetchLiveEnvironment,
@@ -8,6 +8,7 @@ import {
 import {
   canReuseLiveSnapshot,
   isTimeZone,
+  validEnvironment,
   type DataMode,
   type Environment,
   type Location,
@@ -47,6 +48,39 @@ function coalesce<T>(
   return work;
 }
 
+async function fetchForecastFromBackend(
+  origin: string,
+  location: Location,
+): Promise<Environment> {
+  const url = new URL("/api/air-quality", origin);
+  if (url.protocol !== "https:" || url.username || url.password)
+    throw new Error("Invalid forecast backend origin");
+  url.search = new URLSearchParams({
+    lat: String(roundCoordinate(location.lat)),
+    lon: String(roundCoordinate(location.lon)),
+    timezone: location.timezone,
+    mode: "live",
+  }).toString();
+  const response = await fetch(url.href, {
+    signal: AbortSignal.timeout(10_000),
+    redirect: "manual",
+    credentials: "omit",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new Error("Forecast backend unavailable");
+  }
+  const snapshot = await readLimitedJson(response, 256 * 1024);
+  if (
+    !validEnvironment(snapshot) ||
+    snapshot.mode !== "live" ||
+    !canReuseLiveSnapshot(snapshot)
+  )
+    throw new Error("Invalid forecast snapshot");
+  return snapshot;
+}
+
 export async function getEnvironment(
   location: Location,
   mode: DataMode,
@@ -79,7 +113,10 @@ export async function getEnvironment(
   }
   try {
     return await coalesce(airPending, key, async () => {
-      const snapshot = await fetchLiveEnvironment(location);
+      const origin = process.env.AEROVA_FORECAST_ORIGIN?.trim();
+      const snapshot = origin
+        ? await fetchForecastFromBackend(origin, location)
+        : await fetchLiveEnvironment(location);
       if (
         cached &&
         cached.snapshot.updatedAt > snapshot.updatedAt &&
