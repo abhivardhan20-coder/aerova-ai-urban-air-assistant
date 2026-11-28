@@ -51,8 +51,15 @@ async function requestProvider(
       ? process.env.OPEN_METEO_API_KEY?.trim()
       : undefined;
   const url = new URL(endpoints[endpoint][key ? 1 : 0]);
-  url.search = new URLSearchParams(params).toString();
-  if (key) url.searchParams.set("apikey", key);
+  const query = new URLSearchParams(params);
+  if (key) query.set("apikey", key);
+  // Keep the documented comma separators for the forecast variable lists.
+  url.search =
+    endpoint === "geocode"
+      ? query.toString()
+      : query.toString().replace(/((?:^|&)(?:current|hourly)=[^&]*)/g, (field) =>
+          field.replaceAll("%2C", ","),
+        );
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Response | undefined;
     try {
@@ -84,11 +91,22 @@ async function requestProvider(
       }
     }
     if (response) {
+      let upstreamReason: string | undefined;
+      if (response.status === 400 && endpoint !== "geocode" && !key) {
+        const body = record(await readLimitedJson(response, 4096).catch(() => null));
+        if (typeof body.reason === "string") {
+          upstreamReason = body.reason
+            .replaceAll(params.latitude, "[latitude]")
+            .replaceAll(params.longitude, "[longitude]")
+            .slice(0, 240);
+        }
+      }
       void response.body?.cancel().catch(() => undefined);
       if ((response.status < 500 && response.status !== 408) || attempt === 1) {
         console.warn("Open-Meteo returned an HTTP error", {
           endpoint,
           status: response.status,
+          upstreamReason,
         });
         break;
       }
@@ -285,20 +303,7 @@ export async function fetchLiveEnvironment(
     }).catch(() => null),
   ]);
   const now = Date.now();
-  let snapshot: Environment;
-  try {
-    snapshot = normalizeAir(air, location.timezone, now);
-  } catch (error) {
-    const packet = record(air);
-    const stamp = record(packet.current).time;
-    const times = record(packet.hourly).time;
-    console.warn("Open-Meteo air model data could not be normalized", {
-      timeUnit: record(packet.current_units).time === "unixtime" ? "unix" : "other",
-      ageSeconds: typeof stamp === "number" ? Math.round(now / 1000 - stamp) : undefined,
-      hourlyPoints: Array.isArray(times) ? times.length : 0,
-    });
-    throw error;
-  }
+  const snapshot = normalizeAir(air, location.timezone, now);
   return { ...snapshot, weather: normalizeWeather(weather, now) };
 }
 

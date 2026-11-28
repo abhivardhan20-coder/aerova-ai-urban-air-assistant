@@ -80,6 +80,17 @@ export default {
           : "no-cache",
       Vary: "Accept-Encoding",
     });
+    if (env && item[0].startsWith("text/html")) {
+      // Cloudflare uses the per-response nonce for its own challenge script.
+      const nonce = crypto.randomUUID().replaceAll("-", "");
+      headers.set(
+        "Content-Security-Policy",
+        security["Content-Security-Policy"].replace(
+          "script-src 'self'",
+          `script-src 'self' 'nonce-${nonce}'`,
+        ),
+      );
+    }
     const gzip = acceptsGzip(request);
     if (gzip) headers.set("Content-Encoding", "gzip");
     if (request.method === "HEAD")
