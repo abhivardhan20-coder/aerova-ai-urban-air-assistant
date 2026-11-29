@@ -11,6 +11,7 @@ export default defineConfig({
         "src/domain/**/*.ts",
         "src/environment/**/*.ts",
         "src/assistant/**/*.ts",
+        "src/dashboard/forecast-model.ts",
         "src/server/**/*.ts",
         "scripts/worker.ts",
       ],

@@ -6,6 +6,7 @@
 | `src/app-state.tsx`, `src/browser/storage.ts` and `src/preferences.ts` | The provider assembles UI state from validated profile choices and local records. The storage module owns persistence, in-memory fallback and erasure. |
 | `src/domain` | Pure scheduling, emission factors, scenario projections, particle CADR, household guidance, reminders and period totals. Travel computes the same comparison for the simulator and assistant. |
 | `src/environment` | Weather, air and city adapters, UTC timestamps, sample data, normalization, bounded caches and the client forecast refresh hook. |
+| `src/dashboard` | Overview, city comparison and the forecast. The forecast model maps UTC samples to chart positions and labels. The chart and data table use that same series. |
 | `src/assistant` and `src/knowledge` | Evidence retrieval, constrained model selection, localized answer composition and clinical boundaries. |
 | `src/server` | Shared API handlers, request-scoped deployment settings, bounded JSON, safe API errors and process-local request quotas. |
 
@@ -32,3 +33,5 @@ sequenceDiagram
 The assistant independently retrieves air data and calculates supported scenarios. Demo calls use fixed data and an independent mode. Next.js route wrappers read Node's environment. The Sites Worker passes its request bindings to the same handlers. The Render-compatible container uses the packaged Worker through a thin Node HTTP adapter and limits local inference to loopback.
 
 The browser and server share the 15-minute refresh interval and the two-hour model age threshold. A new page reuses the tab's matching live estimate until either threshold expires. The **Refresh** control requests an update immediately. Browser requests have a 15-second deadline, and refreshes run in sequence. When an update fails, the tab retains the snapshot's original timestamps and marks it stale across pages.
+
+City comparison keeps the dialog open when the data mode changes and reloads its readings for the selected mode. Changing the displayed forecast hour updates the selected marker and its accessible label. The series reuses its geometry and tick labels between selections. The full table formats its timestamps when opened.

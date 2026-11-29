@@ -77,6 +77,71 @@ test("location selection, live failure and manual demo recovery", async ({
   await expect(page.getByText(/Demo estimate/)).toBeVisible();
 });
 
+test("the forecast marks a missing hour in the chart and data table", async ({
+  page,
+}) => {
+  const snapshot = liveSnapshot(160);
+  const hourMs = 3_600_000;
+  const start = Math.floor(Date.now() / hourMs) * hourMs;
+  snapshot.updatedAt = new Date(start).toISOString();
+  snapshot.hourly = [
+    { time: snapshot.updatedAt, aqi: 160, pm25: 49 },
+    { time: new Date(start + 2 * hourMs).toISOString(), aqi: 150, pm25: 43 },
+  ];
+  await page.route("**/api/air-quality?**", (route) =>
+    route.fulfill({ json: snapshot }),
+  );
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Data mode" }).selectOption("live");
+  const slider = page.getByRole("slider", { name: "Explore forecast hours" });
+  await expect(slider).toHaveAttribute("aria-valuemax", "2");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", /US AQI unavailable/);
+  await page.getByRole("button", { name: "Forecast data table" }).click();
+  const rows = page.getByRole("table", { name: "Forecast data" }).getByRole("row");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(2).getByRole("cell")).toHaveText([/GMT\+5:30/, "—", "—"]);
+});
+
+test("a delayed device location cannot replace the city selected by hand", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition(callback: PositionCallback) {
+          document.addEventListener(
+            "deliver-position",
+            () => {
+              callback({
+                coords: { latitude: 28.61, longitude: 77.21 },
+              } as GeolocationPosition);
+            },
+            { once: true },
+          );
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: /choose location/i });
+  await trigger.click();
+  await expect(page.getByRole("button", { name: /New Delhi.*India/ }))
+    .toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: "Use my approximate location" }).click();
+  await page.getByRole("button", { name: /Mumbai.*Maharashtra/ }).click();
+  await expect(trigger).toContainText("Mumbai");
+  await page.evaluate(() => document.dispatchEvent(new Event("deliver-position")));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("aerova.v1.location") ?? "null")?.name,
+      ),
+    )
+    .toBe("Mumbai");
+});
+
 test("reuses the latest live estimate across pages and still refreshes on request", async ({
   page,
 }) => {

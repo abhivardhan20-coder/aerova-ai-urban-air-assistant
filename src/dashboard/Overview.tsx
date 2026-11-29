@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { preload } from "react-dom";
 import {
   Activity,
   ArrowRightLeft,
@@ -23,32 +24,12 @@ import {
   Wind,
 } from "lucide-react";
 import { useAerova } from "@/app-state";
-import { fetchLiveAir, liveAirUrl } from "@/environment/browser";
-import {
-  aqiCategory,
-  type Environment,
-  type Location,
-} from "@/environment/types";
-import { demoEnvironment } from "@/environment/demo";
 import { outdoorAdvice, smogLevel } from "@/domain/family";
 import { bi } from "@/domain/shared";
-import { LocationPicker } from "@/ui/LocationPicker";
-import { Modal } from "@/ui/Modal";
+import { aqiDisplay } from "./aqi-display";
+import { CityComparison } from "./CityComparison";
 import Forecast from "./Forecast";
 
-const levels: Record<string, [string, string, string]> = {
-  Good: ["अच्छी", "#4b8359", "#e1eedc"],
-  Moderate: ["मध्यम", "#765d14", "#fff0b9"],
-  "Unhealthy for Sensitive Groups": [
-    "संवेदनशील लोगों के लिए अस्वास्थ्यकर",
-    "#884e1a",
-    "#f7dfb8",
-  ],
-  Unhealthy: ["अस्वास्थ्यकर", "#8e3f2e", "#f6d8c9"],
-  "Very Unhealthy": ["बहुत अस्वास्थ्यकर", "#683e77", "#e9d7eb"],
-  Hazardous: ["ख़तरनाक", "#713549", "#f0d4df"],
-  Unavailable: ["अनुपलब्ध", "#4b5a54", "#e3e7e2"],
-};
 const pollutants = [
   ["pm25", "PM₂.₅", "Fine particles", "सूक्ष्म कण", "#85472f", "#f6e7de"],
   ["pm10", "PM₁₀", "Coarse particles", "मोटे कण", "#72501c", "#f5ecd9"],
@@ -64,11 +45,8 @@ const pollutants = [
   ["so2", "SO₂", "Sulphur dioxide", "सल्फर डाइऑक्साइड", "#584c76", "#ebe7f2"],
   ["co", "CO", "Carbon monoxide", "कार्बन मोनोऑक्साइड", "#495b6b", "#e7edf0"],
 ] as const;
-function aqiText(aqi: number | null, hi: boolean) {
-  const cat = aqiCategory(aqi);
-  return hi ? levels[cat][0] : cat;
-}
 export default function Overview() {
+  preload("/delhi-dawn.svg", { as: "image", fetchPriority: "high" });
   const {
       location,
       mode,
@@ -81,12 +59,7 @@ export default function Overview() {
       profile,
     } = useAerova(),
     hi = lang === "hi";
-  const [compare, setCompare] = useState(false),
-    [pair, setPair] = useState<{
-      city: Location;
-      data: Environment | null;
-      busy: boolean;
-    } | null>(null);
+  const [choosingComparison, setChoosingComparison] = useState(false);
   const localTime = (t: string, opts: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(hi ? "hi-IN" : "en-IN", {
       ...opts,
@@ -102,10 +75,16 @@ export default function Overview() {
     : hi
       ? "स्थानीय वायु रिपोर्ट"
       : "Local air report";
-  const aqi = env?.aqi ?? null,
-    category = aqiCategory(aqi),
-    col = levels[category],
-    level = smogLevel(env?.stale ? null : aqi);
+  const aqi = env?.aqi ?? null;
+  const category = aqiDisplay(aqi, lang);
+  const level = smogLevel(env?.stale ? null : aqi);
+  const pollutantNumber = useMemo(
+    () =>
+      new Intl.NumberFormat(lang === "hi" ? "hi-IN" : "en-IN", {
+        maximumFractionDigits: 1,
+      }),
+    [lang],
+  );
   const severe = level === "extreme" || level === "very";
   const family =
     profile.household === "children" ||
@@ -134,21 +113,6 @@ export default function Overview() {
       : hi
         ? "गतिविधियाँ चुनने से पहले पूर्वानुमान, यात्रा की ज़रूरत और घर की स्थिति देखें।"
         : "Check the forecast alongside your schedule, travel options and household needs.";
-  async function compareTo(city: Location) {
-    if (mode === "demo") {
-      setPair({ city, data: demoEnvironment(city), busy: false });
-      return;
-    }
-    setPair({ city, data: null, busy: true });
-    try {
-      const data = await fetchLiveAir(liveAirUrl(city), AbortSignal.timeout(12_000));
-      setPair((p) => (p?.city === city ? { city, data, busy: false } : p));
-    } catch {
-      setPair((p) =>
-        p?.city === city ? { city, data: null, busy: false } : p,
-      );
-    }
-  }
   return (
     <div className="overview page-body">
       <div className="overview-intro">
@@ -233,10 +197,10 @@ export default function Overview() {
             </div>
             <span
               className="severity-pill"
-              style={{ color: col[1], backgroundColor: col[2] }}
+              style={{ color: category.color, backgroundColor: category.background }}
             >
               <span />
-              {aqiText(aqi, hi)}
+              {category.label}
             </span>
             <div className="reading-time">
               <Clock3 size={13} />
@@ -344,9 +308,7 @@ export default function Overview() {
                 <strong>
                   {env?.pollutants[k] == null
                     ? "—"
-                    : new Intl.NumberFormat(hi ? "hi-IN" : "en-IN", {
-                        maximumFractionDigits: 1,
-                      }).format(env.pollutants[k])}
+                    : pollutantNumber.format(env.pollutants[k])}
                 </strong>
               </div>
             ))}
@@ -368,7 +330,11 @@ export default function Overview() {
             </span>
             <h2>{hi ? "आज के लिए कदम" : "Actions for today"}</h2>
           </div>
-          <button className="text-link" onClick={() => setCompare(true)}>
+          <button
+            className="text-link"
+            aria-haspopup="dialog"
+            onClick={() => setChoosingComparison(true)}
+          >
             <ArrowRightLeft size={15} />
             {hi ? "शहरों की तुलना" : "Compare cities"}
           </button>
@@ -460,55 +426,10 @@ export default function Overview() {
           </button>
         )}
       </div>
-      {compare && (
-        <LocationPicker onPick={compareTo} onClose={() => setCompare(false)} />
-      )}
-      {pair && (
-        <Modal
-          title={hi ? "शहरों की तुलना" : "City comparison"}
-          onClose={() => setPair(null)}
-        >
-          <p className="minor">
-            {mode === "demo"
-              ? hi
-                ? "नमूना डेटा"
-                : "Demo data"
-              : hi
-                ? "बाहरी मॉडल अनुमान"
-                : "Outdoor model estimates"}{" "}
-            · US AQI
-          </p>
-          <div className="compare-grid">
-            {[
-              { l: location, d: env },
-              { l: pair.city, d: pair.data },
-            ].map(({ l, d }, i) => (
-              <div className="compare-item" key={i}>
-                <MapPin size={18} />
-                <h3>{l.name}</h3>
-                <b>{d?.aqi ?? "—"}</b>
-                <small>
-                  {pair.busy && i === 1
-                    ? hi
-                      ? "लोड हो रहा है…"
-                      : "Loading…"
-                    : aqiText(d?.aqi ?? null, hi)}
-                </small>
-                {d && (
-                  <small>
-                    {d.stale ? (hi ? "पुराना · " : "Cached · ") : ""}
-                    {new Intl.DateTimeFormat(hi ? "hi-IN" : "en-IN", {
-                      timeZone: d.timezone,
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    }).format(new Date(d.updatedAt))}
-                  </small>
-                )}
-              </div>
-            ))}
-          </div>
-        </Modal>
-      )}
+      <CityComparison
+        choosing={choosingComparison}
+        onClosePicker={() => setChoosingComparison(false)}
+      />
     </div>
   );
 }

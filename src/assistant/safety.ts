@@ -7,11 +7,17 @@ const urgentPatterns = [
   /(?:सीन[ेा]|छाती)\s*(?:में|पर|का|की)?\s*(?:बहुत\s+|ते[ज़ज]+\s+|भारी\s+)?(?:दर्द|दबाव|जकड़न|भारीपन)|(?:सांस|साँस|सास)\s*(?:भी\s*)?(?:नहीं\s*(?:आ|ले|लिया)|ले\s*नहीं|लेने\s*(?:में|मे)\s*(?:बहुत|गंभीर|काफ़ी)|रुक)|दम\s*घुट|होंठ\s*नीले/u,
   /\b(?:seene?|sine|chh?a[a]?ti)\s+(?:me(?:in)?\s+)?(?:bahut\s+)?(?:dard|dabav)|\b(?:saans|sans)\s+(?:nahi|nahin|nhi|lene\s+me(?:in)?\s+bahut)\b/i,
 ];
-export const hasUrgentSymptoms = (value: string) =>
-  urgentPatterns.some((pattern) => pattern.test(value.normalize("NFC")));
+function normalizeDialogue(value: string) {
+  return value.normalize("NFKC").replace(/\p{Cf}/gu, "");
+}
+
+export function hasUrgentSymptoms(value: string) {
+  const text = normalizeDialogue(value);
+  return urgentPatterns.some((pattern) => pattern.test(text));
+}
 export const asksForTreatment = (value: string) =>
   /\b(?:diagnos(?:e|is)|prescrib\w*|medication|medicine|inhaler|dosage|dose|treatment for my|antibiotic|steroid|asthma attack)\b|इलाज|निदान|दवाई|दवा|खुराक|इनहेलर/iu.test(
-    value,
+    normalizeDialogue(value),
   );
 
 export function emergencyMessage(lang: Lang) {
@@ -20,16 +26,15 @@ export function emergencyMessage(lang: Lang) {
     : "Chest pain or severe difficulty breathing can need emergency care. Call your local emergency service now or ask someone nearby to call. Follow the dispatcher’s instructions.";
 }
 
-/** Send only coarse, bounded dialogue text. Medical or identifying turns are omitted. */
+/** Remove common identifiers before bounding a question or history entry for inference. */
 export function redactText(input: string) {
-  return input
-    .normalize("NFKC")
-    .replace(/\p{Cf}/gu, "")
+  return normalizeDialogue(input)
+    // Remove the whole link before replacing any contact embedded in its path or query.
+    .replace(/https?:\/\/\S+|www\.\S+/gi, "[link removed]")
     .replace(
       /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}/gu,
       "[contact removed]",
     )
-    .replace(/https?:\/\/\S+|www\.\S+/gi, "[link removed]")
     .replace(
       /[-+\u2212]?\p{Nd}{1,3}[.\u066b]\p{Nd}{2,}\s*[,;\u060c ]\s*[-+\u2212]?\p{Nd}{1,3}[.\u066b]\p{Nd}{2,}/gu,
       "[coordinates removed]",

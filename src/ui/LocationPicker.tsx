@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, LocateFixed, MapPin, Search } from "lucide-react";
 import { useAerova, locationKey } from "@/app-state";
 import { isLocation } from "@/preferences";
@@ -15,6 +15,13 @@ export function LocationPicker({
 }) {
   const { lang, location, setLocation, saved } = useAerova(),
     hi = lang === "hi";
+  const deviceRequestPending = useRef(false);
+  useEffect(
+    () => () => {
+      deviceRequestPending.current = false;
+    },
+    [],
+  );
   const [query, setQuery] = useState(""),
     [matches, setMatches] = useState<Location[]>([]),
     [status, setStatus] = useState(""),
@@ -78,9 +85,13 @@ export function LocationPicker({
       controller.abort();
     };
   }, [search, hi]);
+  const close = () => {
+    deviceRequestPending.current = false;
+    onClose();
+  };
   const pick = (next: Location) => {
     (onPick ?? setLocation)(next);
-    onClose();
+    close();
   };
   function geolocate() {
     if (!navigator.geolocation) {
@@ -91,9 +102,11 @@ export function LocationPicker({
       );
       return;
     }
+    deviceRequestPending.current = true;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (!deviceRequestPending.current) return;
         setLocating(false);
         const closest = preset.find(
           (l) =>
@@ -112,6 +125,8 @@ export function LocationPicker({
         );
       },
       () => {
+        if (!deviceRequestPending.current) return;
+        deviceRequestPending.current = false;
         setLocating(false);
         setStatus(
           hi
@@ -133,7 +148,7 @@ export function LocationPicker({
             ? "स्थान चुनें"
             : "Choose location"
       }
-      onClose={onClose}
+      onClose={close}
     >
       <label className="search-field">
         <Search size={18} />
@@ -166,6 +181,9 @@ export function LocationPicker({
           <button
             key={locationKey(l)}
             className="picker-item"
+            aria-current={
+              locationKey(l) === locationKey(location) ? "location" : undefined
+            }
             onClick={() => pick(l)}
           >
             <span className="mini-icon">

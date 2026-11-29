@@ -163,7 +163,7 @@ export function canReuseLiveSnapshot(
 }
 
 /** US EPA AirNow reporting bands, including the beyond-500 Hazardous range. */
-export function aqiCategory(value: number | null): string {
+export function aqiCategory(value: number | null) {
   if (value === null || !Number.isFinite(value) || value < 0)
     return "Unavailable";
   const index = Math.round(value);
