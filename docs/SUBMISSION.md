@@ -46,7 +46,7 @@ For the Family Care walkthrough, open the briefing for the saved household and d
 
 ## Description of changes and updates
 
-AEROVA AI helps Indian urban households act on winter smog. The bilingual app combines live Open-Meteo outdoor model estimates, labelled Delhi demo data, optional household preferences and source-backed AI guidance. Families can plan around hourly forecasts, prioritize indoor source control, size particle filtration, compare travel costs and operational CO₂e, and track confirmed actions. Communities can generate a seven-day checklist and estimate carpool participation. The app validates inputs and model choices, keeps preferences on-device, caches regional data, and provides keyboard access and forecast tables. Vitest verifies core calculations and provider boundaries, and Playwright covers household journeys and failure states.
+AEROVA AI helps Indian households and communities respond to winter smog. The bilingual app combines live Open-Meteo forecasts with household preferences and sourced Gemini guidance. Families can plan trips, prioritize indoor air improvements and compare travel costs and operating emissions. Communities can generate a seven-day checklist and estimate carpool participation. This release separates forecast, preferences and API configuration, and uses the same calculations in monthly and yearly travel comparisons. Browser preference changes survive a storage quota error. The forecast supports touch and keyboard selection, and the assistant preserves keyboard focus. Verified with 121 unit and integration tests and 87 browser checks across Chromium, Firefox and WebKit.
 
 ## Generative AI services utilized
 
