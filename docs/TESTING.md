@@ -1,32 +1,32 @@
 # Testing and verification
 
-Run `npm run coverage` for deterministic and integration tests. Coverage targets `src/domain` and `src/environment`. `tests/assistant.test.ts` validates the Gemini, OpenAI-compatible and Ollama adapter protocols with controlled responses and verifies output validation, privacy and safe failure. A live model and an upstream smoke run are separate from CI.
+Run `npm run coverage` for deterministic and integration tests. Coverage includes the domain, environment, assistant and server code plus the Worker entry point. Browser hooks are exercised by the Playwright suite. The coverage command enforces minimums of 90% statements, 80% branches, 90% functions and 93% lines for the measured code. The assistant fixtures validate provider protocols, output, privacy and fallback behavior. Real forecasts and Gemini run in the separate release smoke test.
 
 | Check | Observed result |
 | --- | --- |
-| Unit and integration | 111 tests passed in seven files on Windows with Node 25. |
-| Critical logic coverage | 96.02% statements, 91.36% branches, 98.11% functions and 97.82% lines. |
+| Unit and integration | 121 tests passed in eight files on Windows with Node 25. |
+| Measured code coverage | 93.12% statements, 84.34% branches, 95.45% functions and 96.05% lines across the expanded server and domain scope. |
 | Type check and lint | `npm run typecheck` and `npm run lint` exited successfully. |
 | Production packaging | `npm run build:site` prerendered nine experience pages, secured inline scripts with SHA-256 CSP hashes and bundled three API handlers. |
 | Dependency audit | `npm audit --audit-level=low` returned zero known advisories. |
 | Real environmental services | The public Sites release returned HTTP 200 for Delhi city search, live data and demo data. The live response had 96 modeled hours and US AQI 256 valid at 21:30 IST on 28 Nov 2026. The demo returned the fixed sample 168. |
 | Real Gemini inference | The public ChatGPT Sites release returned sourced English demo and Hindi live household answers, plus a validated seven-day community plan. |
 | Real local inference | SmolLM2-360M-Instruct Q4_K_M via llama.cpp returned a validated action selection for English demo (942 ms) and Hindi live (1,151 ms), plus a validated seven-day community plan with its lead selected by the model (1,321 ms). |
-| Chromium | 22 of 22 journeys passed against the current packaged release in 44.5 seconds. |
+| Worker delivery | Tests verify independent runtime bindings and caches, method rejection, GET/HEAD parity, gzip and identity assets, and CSP nonces. |
 | Accessibility | Zero violations in axe scans of all nine pages in EN light and HI dark. Overview fits widths of 1920, 1366, 768, 390 and 360 px. All five household tools also fit a 320 px Hindi dark-mode viewport. The skip link and location dialog passed keyboard focus checks. |
 | Targeted regressions | The smog briefing uses different precautions at controlled AQI values of 201 and 301. A fresh live forecast is shared across Overview → Planner → Overview with one API request. Manual refresh makes another request, a stalled request becomes stale across pages, and an expiring model triggers a refresh. The inference fixture verifies Unicode contact and coordinate redaction. |
 | Earlier clean checkout | A Git clone of the preceding release installed 403 packages with `npm ci`, ran `npm run build:site` and passed the then-current 15 Chromium journeys in Worker mode with an empty worktree afterward. |
-| Source and history | The tracked source is about 0.9 MB. The Git object store is under 0.4 MB. `npm run audit:source` found no common credential signatures or generated paths in the index and history. |
+| Source and history | The tracked source is about 0.95 MB. The Git object store is below 1 MiB. `npm run audit:source` found no common credential signatures or generated paths in the index and history. |
 
 ## Browser journeys
 
-Build the app, install Chromium and run `npm run e2e`. By default, Playwright starts the production server. Set `AEROVA_TEST_WORKER=1` for the packaged Worker after `npm run build:site`. An existing server can be tested via `AEROVA_TEST_URL`. `AEROVA_BROWSER` optionally selects an existing Chromium executable. Traces and responsive screenshots are kept outside source control.
+Build the app, install Chromium and run `npm run e2e`. By default, Playwright starts the production server. Set `AEROVA_TEST_WORKER=1` for the packaged Worker after `npm run build:site`. Install all three engines with `npx playwright install chromium firefox webkit` and set `AEROVA_CROSS_BROWSER=1` to run the CI browser matrix. `AEROVA_TEST_URL` selects an existing server, and `AEROVA_BROWSER` can select a Chromium executable. Traces and screenshots stay outside source control. [Playwright browser installation](https://playwright.dev/docs/browsers)
 
-The suite contains the dashboard and location journeys, optional profile and reset, mobile navigation, forecast failure, chat, urgent symptom routing, the community export, planner, indoor assessment, travel comparison, family plan and reminder, impact reports, and visual accessibility checks across five screen sizes. It uses deterministic sample or controlled data for reproducible calculations. See [traceability](REQUIREMENTS_TRACEABILITY.md).
+The suite contains the dashboard and location journeys, optional profile and reset, mobile navigation, forecast failure, chat, urgent symptom routing, the community export, planner, indoor assessment, travel comparison, family plan and reminder, impact reports, and visual accessibility checks across five screen sizes. It uses deterministic sample or controlled data for reproducible calculations. The release candidate passed all 87 checks against the packaged Worker in three minutes on Windows. Chromium 149.0.7827.55, Firefox 159.0 and WebKit 27.2 each ran 29 checks. [Traceability](REQUIREMENTS_TRACEABILITY.md)
 
 ## Mobile lab performance
 
-Three fresh Chromium contexts at 390 × 844 with 4× CPU slowdown, 1.6 Mbps downlink, 150 ms configured latency and the browser cache disabled. The English demo overview served over loopback transferred 211,306 bytes of encoded response bodies per run. Largest Contentful Paint was 2.30, 2.32 and 2.37 seconds. Cumulative Layout Shift was 0 in all three runs. Run `node scripts/browser-metrics.mjs` against the packaged server to repeat the lab check. Field metrics and Lighthouse scores remain unmeasured.
+Three fresh Chromium contexts at 390 × 844 used 4× CPU slowdown, 1.6 Mbps downlink, 150 ms configured latency and a disabled browser cache. The English demo overview served over loopback transferred 211,594 bytes of encoded response bodies per run. Largest Contentful Paint was 2.40, 2.96 and 2.57 seconds. Cumulative Layout Shift was 0 in all three runs. Run `node scripts/browser-metrics.mjs` against the packaged server to repeat the lab check. Field metrics and Lighthouse scores remain unmeasured.
 
 ## Release verification
 

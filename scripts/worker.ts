@@ -1,20 +1,21 @@
-import assetsJson from "aerova:assets";
-import headersJson from "aerova:headers";
-import { GET as air } from "@/app/api/air-quality/route";
-import { GET as cities } from "@/app/api/geocode/route";
-import { POST as assistant } from "@/app/api/assistant/route";
+import assets from "aerova:assets";
+import security from "aerova:headers";
+import { handleAirQuality } from "@/server/air-quality";
+import { handleAssistant } from "@/server/assistant";
+import { handleGeocode } from "@/server/geocode";
+import { jsonResponse } from "@/server/http";
+import { readRuntimeConfig, type RuntimeConfig } from "@/server/runtime-config";
 
-const assets = assetsJson as Record<string, [string, string]>;
-const security = headersJson as Record<string, string>;
-const routes: Record<string, [string, (req: Request) => Promise<Response>]> = {
-  "/api/air-quality": ["GET", air],
-  "/api/geocode": ["GET", cities],
-  "/api/assistant": ["POST", assistant],
+type Handler = (request: Request, config: RuntimeConfig) => Promise<Response>;
+const routes: Record<string, ["GET" | "POST", Handler]> = {
+  "/api/air-quality": ["GET", handleAirQuality],
+  "/api/geocode": ["GET", handleGeocode],
+  "/api/assistant": ["POST", handleAssistant],
 };
-const cachedHeaders = (source: Headers) => {
-  const h = new Headers(source);
-  for (const [k, v] of Object.entries(security)) h.set(k, v);
-  return h;
+const withSecurityHeaders = (source: Headers) => {
+  const headers = new Headers(source);
+  for (const [key, value] of Object.entries(security)) headers.set(key, value);
+  return headers;
 };
 function acceptsGzip(request: Request) {
   return (
@@ -30,42 +31,28 @@ function acceptsGzip(request: Request) {
       }) ?? false
   );
 }
-export default {
-  async fetch(request: Request, env?: Record<string, string>) {
+const worker = {
+  async fetch(request: Request, env?: Readonly<Record<string, unknown>>) {
     const url = new URL(request.url);
-    // Copy only the deployment bindings used by the shared server handlers.
-    const runtime = globalThis as unknown as {
-      process?: { env: Record<string, string | undefined> };
-    };
-    if (!runtime.process) runtime.process = { env: {} };
-    if (env) {
-      for (const key of [
-        "GEMINI_API_KEY",
-        "GEMINI_MODEL",
-        "OPEN_METEO_API_KEY",
-        "AEROVA_FORECAST_ORIGIN",
-        "AEROVA_AI_PROVIDER",
-      ]) {
-        const value = env[key];
-        // Node-compatible process.env turns an assigned undefined into a string.
-        if (typeof value === "string") runtime.process.env[key] = value;
-        else delete runtime.process.env[key];
-      }
-    }
     const identifier = url.pathname.replace(/\/$/, "") || "/";
     const endpoint = Object.hasOwn(routes, identifier)
       ? routes[identifier]
       : undefined;
     if (endpoint) {
-      if (request.method !== endpoint[0])
-        return new Response(null, {
-          status: 405,
-          headers: { Allow: endpoint[0], ...security },
-        });
-      const r = await endpoint[1](request);
-      return new Response(r.body, {
-        status: r.status,
-        headers: cachedHeaders(r.headers),
+      const [method, handler] = endpoint;
+      const head = request.method === "HEAD";
+      const response =
+        request.method === method || (head && method === "GET")
+          ? await handler(request, readRuntimeConfig(env))
+          : jsonResponse(
+              { error: "Use one of the allowed request methods." },
+              405,
+              { Allow: method === "GET" ? "GET, HEAD" : "POST" },
+            );
+      if (head) void response.body?.cancel().catch(() => undefined);
+      return new Response(head ? null : response.body, {
+        status: response.status,
+        headers: withSecurityHeaders(response.headers),
       });
     }
     if (request.method !== "GET" && request.method !== "HEAD")
@@ -111,3 +98,5 @@ export default {
     return new Response(body, options);
   },
 };
+
+export default worker;

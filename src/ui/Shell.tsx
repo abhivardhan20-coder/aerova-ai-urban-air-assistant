@@ -22,43 +22,32 @@ import {
   TrainFront,
   UsersRound,
   Wind,
+  type LucideIcon,
 } from "lucide-react";
 import { useAerova } from "@/app-state";
 import { LocationPicker } from "./LocationPicker";
 import { Modal } from "./Modal";
+import { sectionNames, type Section } from "./sections";
 
-export const sections = [
-  "assistant",
-  "planner",
+const sectionIcons: Record<Section, LucideIcon> = {
+  overview: LayoutGrid,
+  assistant: Sparkles,
+  planner: CalendarDays,
+  indoor: House,
+  family: ShieldPlus,
+  travel: TrainFront,
+  impact: ChartNoAxesCombined,
+  community: UsersRound,
+  settings: Settings2,
+};
+const workspaceLinks: readonly Section[] = ["overview", "assistant", "planner"];
+const householdLinks: readonly Section[] = [
   "indoor",
   "family",
   "travel",
   "impact",
   "community",
-  "settings",
-] as const;
-export type Section = "overview" | (typeof sections)[number];
-const links = [
-  { id: "overview", en: "Overview", hi: "अवलोकन", icon: LayoutGrid },
-  { id: "assistant", en: "AI Assistant", hi: "एआई सहायक", icon: Sparkles },
-  { id: "planner", en: "Daily Planner", hi: "दैनिक योजना", icon: CalendarDays },
-  { id: "indoor", en: "Indoor Air", hi: "घर की हवा", icon: House },
-  { id: "family", en: "Family Care", hi: "परिवार की देखभाल", icon: ShieldPlus },
-  {
-    id: "travel",
-    en: "Sustainable Travel",
-    hi: "टिकाऊ यात्रा",
-    icon: TrainFront,
-  },
-  {
-    id: "impact",
-    en: "Impact Tracker",
-    hi: "प्रभाव ट्रैकर",
-    icon: ChartNoAxesCombined,
-  },
-  { id: "community", en: "Community", hi: "समुदाय", icon: UsersRound },
-  { id: "settings", en: "Settings", hi: "सेटिंग्स", icon: Settings2 },
-] as const;
+];
 export function Brand() {
   return (
     <a className="brand" href="/" aria-label="Aerova AI">
@@ -86,22 +75,25 @@ export function Brand() {
 function Rail({ section }: { section: Section }) {
   const { lang } = useAerova(),
     hi = lang === "hi";
-  const entry = (item: (typeof links)[number]) => (
-    <a
-      key={item.id}
-      href={item.id === "overview" ? "/" : "/" + item.id}
-      className={"nav-link" + (section === item.id ? " active" : "")}
-      aria-current={section === item.id ? "page" : undefined}
-    >
-      <item.icon size={18} strokeWidth={1.65} />
-      <span>{item[lang]}</span>
-      {item.id === "assistant" && (
-        <span className="ai-glyph" aria-hidden>
-          ✧
-        </span>
-      )}
-    </a>
-  );
+  const entry = (id: Section) => {
+    const Icon = sectionIcons[id];
+    return (
+      <a
+        key={id}
+        href={id === "overview" ? "/" : "/" + id}
+        className={"nav-link" + (section === id ? " active" : "")}
+        aria-current={section === id ? "page" : undefined}
+      >
+        <Icon size={18} strokeWidth={1.65} />
+        <span>{sectionNames[id][lang]}</span>
+        {id === "assistant" && (
+          <span className="ai-glyph" aria-hidden>
+            ✧
+          </span>
+        )}
+      </a>
+    );
+  };
   return (
     <>
       <div className="rail-brand">
@@ -114,14 +106,14 @@ function Rail({ section }: { section: Section }) {
       </div>
       <nav aria-label={hi ? "मुख्य नेविगेशन" : "Main navigation"}>
         <p className="nav-group">{hi ? "कार्यस्थल" : "Workspace"}</p>
-        {links.slice(0, 3).map(entry)}
+        {workspaceLinks.map(entry)}
         <p className="nav-group second">
           {hi ? "घर और समुदाय" : "Household & community"}
         </p>
-        {links.slice(3, 8).map(entry)}
+        {householdLinks.map(entry)}
       </nav>
       <div className="rail-bottom">
-        {entry(links[8])}
+        {entry("settings")}
         <div className="rail-source">
           <span className="rail-source-icon">
             <Wind size={17} />
@@ -146,10 +138,10 @@ export function Shell({
       useAerova(),
     hi = lang === "hi";
   const [which, setWhich] = useState<"location" | "menu" | "help" | null>(null);
-  const name = links.find((l) => l.id === section)?.[lang];
+  const name = sectionNames[section][lang];
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main">
+      <a className="skip-link" href="#main" tabIndex={0}>
         {hi ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}
       </a>
       <aside className="rail">

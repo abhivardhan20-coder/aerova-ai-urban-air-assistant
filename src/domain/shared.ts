@@ -1,8 +1,5 @@
 export type Language = "en" | "hi";
-export interface Bilingual {
-  en: string;
-  hi: string;
-}
+export type Bilingual = Readonly<Record<Language, string>>;
 export const bi = (en: string, hi: string): Bilingual => ({ en, hi });
 
 export const objectLike = (v: unknown): v is Record<string, unknown> =>

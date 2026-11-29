@@ -1,6 +1,7 @@
-export type Lang = "en" | "hi";
-export type Bilingual = Readonly<Record<Lang, string>>;
-export const bi = (en: string, hi: string): Bilingual => ({ en, hi });
+import { bi, type Bilingual, type Language as Lang } from "@/domain/shared";
+
+export { bi };
+export type { Bilingual, Lang };
 
 interface Reference {
   topic: string;

@@ -1,4 +1,5 @@
 import { BoundedCache, HttpError, readLimitedJson } from "@/server/http";
+import { readRuntimeConfig, type RuntimeConfig } from "@/server/runtime-config";
 import { demoEnvironment } from "./demo";
 import { fetchLiveEnvironment, fetchLocations } from "./open-meteo";
 import {
@@ -29,6 +30,15 @@ const cityCache = new BoundedCache<{
 }>(256);
 const airPending = new Map<string, Promise<Environment>>();
 const cityPending = new Map<string, Promise<Location[]>>();
+
+// Hash upstream settings and search text before using them in cache keys.
+async function hashKey(parts: (string | number | null)[]): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(parts)),
+  );
+  return Array.from(new Uint8Array(digest)).join(".");
+}
 
 function coalesce<T>(
   pending: Map<string, Promise<T>>,
@@ -82,6 +92,7 @@ async function fetchForecastFromBackend(
 export async function getEnvironment(
   location: Location,
   mode: DataMode,
+  config: RuntimeConfig = readRuntimeConfig(),
 ): Promise<Environment> {
   if (
     !latitudeSchema.safeParse(location.lat).success ||
@@ -92,11 +103,21 @@ export async function getEnvironment(
   }
   if (mode === "demo") return demoEnvironment(location);
   if (mode !== "live") throw new HttpError(400, "Select live or demo data.");
-  const key = [
+  const origin = config.AEROVA_FORECAST_ORIGIN?.trim();
+  const apiKey = config.OPEN_METEO_API_KEY?.trim() || null;
+  const coordinates = [
     roundCoordinate(location.lat),
     roundCoordinate(location.lon),
     location.timezone,
-  ].join("|");
+  ];
+  const key =
+    origin || apiKey
+      ? await hashKey([
+          ...coordinates,
+          origin ? "forecast" : "open-meteo",
+          origin || apiKey,
+        ])
+      : coordinates.join("|");
   const cached = airCache.get(key);
   const now = Date.now();
   if (
@@ -111,10 +132,9 @@ export async function getEnvironment(
   }
   try {
     return await coalesce(airPending, key, async () => {
-      const origin = process.env.AEROVA_FORECAST_ORIGIN?.trim();
       const snapshot = origin
         ? await fetchForecastFromBackend(origin, location)
-        : await fetchLiveEnvironment(location);
+        : await fetchLiveEnvironment(location, apiKey);
       if (
         cached &&
         cached.snapshot.updatedAt > snapshot.updatedAt &&
@@ -138,24 +158,23 @@ export async function getEnvironment(
   }
 }
 
-export async function searchLocations(query: string): Promise<Location[]> {
+export async function searchLocations(
+  query: string,
+  config: RuntimeConfig = readRuntimeConfig(),
+): Promise<Location[]> {
   const parsed = searchSchema.safeParse(query);
   if (!parsed.success)
     throw new HttpError(
       400,
       "Enter a city or locality using 2 to 80 characters.",
     );
-  // Avoid retaining raw user-supplied search strings as cache keys.
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(parsed.data.toLowerCase()),
-  );
-  const key = Array.from(new Uint8Array(digest)).join(".");
+  const apiKey = config.OPEN_METEO_API_KEY?.trim() || null;
+  const key = await hashKey([parsed.data.toLowerCase(), apiKey]);
   const cached = cityCache.get(key);
   if (cached && Date.now() - cached.fetchedAt < day) return cached.locations;
   return coalesce(cityPending, key, async () => {
     try {
-      const locations = await fetchLocations(parsed.data);
+      const locations = await fetchLocations(parsed.data, apiKey);
       cityCache.set(key, { locations, fetchedAt: Date.now() });
       return locations;
     } catch {

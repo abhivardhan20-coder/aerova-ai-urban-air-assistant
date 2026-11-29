@@ -77,7 +77,7 @@ npm run audit:source
 npm audit
 ```
 
-The production build passed 111 unit and integration tests and all 22 Chromium journeys. Core logic reached 96.02% statement and 91.36% branch coverage. The public Sites smoke test verifies live Delhi air data and Gemini 3.5 Flash-Lite responses for English and Hindi households and a seven-day community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
+The production build passed 121 unit and integration tests. Coverage now includes domain calculations, environmental data, assistant logic, server handlers and the Sites Worker. CI runs the browser journeys on Chromium, Firefox and WebKit. The public Sites smoke test verifies live Delhi air data, Gemini 3.5 Flash-Lite responses in English and Hindi, and a seven-day community plan. [Verification report](docs/TESTING.md) · [Six-category evaluation](docs/EVALUATION_REPORT.md)
 
 Security controls include bounded inputs, server-only credentials, fixed upstream destinations, timeouts, per-process abuse limits, validated model output and a hash-based production Content Security Policy. The browser renders AI output as text and draws evidence links from a curated catalog. [Security](SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
 

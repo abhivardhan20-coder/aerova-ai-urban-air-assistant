@@ -18,6 +18,49 @@ test("asks a contextual question, reads sources, and clears private chat history
   ).toBeVisible();
   await expect(page.locator(".aero-answer")).toHaveCount(0);
 });
+
+for (const entry of ["suggested", "typed"] as const) {
+  test(`keeps composer focus when sending a ${entry} question by keyboard`, async ({
+    page,
+  }) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await page.route("**/api/assistant", async (route) => {
+      await promise;
+      await route.abort("internetdisconnected");
+    });
+    await page.goto("/assistant");
+    const composer = page.getByRole("textbox", { name: "Your question" });
+    const send = page.getByRole("button", { name: "Send question" });
+    const submit =
+      entry === "suggested"
+        ? page.getByRole("button", { name: "Cleaner indoor air" })
+        : send;
+    if (entry === "typed") {
+      await composer.pressSequentially("How can I improve indoor air?");
+      await expect(send).toBeEnabled();
+    }
+
+    try {
+      await submit.press("Enter");
+      await expect(
+        page.getByText("Checking guidance and local conditions…"),
+      ).toBeVisible();
+      await expect(composer).toBeFocused();
+    } finally {
+      resolve();
+    }
+
+    await expect(
+      page.getByRole("article", { name: "Curated guidance" }),
+    ).toBeVisible();
+    await expect(composer).toBeFocused();
+    await page.keyboard.insertText("What should I do tomorrow?");
+    await expect(composer).toHaveValue("What should I do tomorrow?");
+    await page.keyboard.press("Tab");
+    await expect(send).toBeFocused();
+  });
+}
+
 test("shows urgent help without sending symptom text to the assistant endpoint", async ({
   page,
 }) => {
@@ -27,7 +70,7 @@ test("shows urgent help without sending symptom text to the assistant endpoint",
       assistantCalls++;
   });
   await page.goto("/assistant");
-  await page.getByLabel("Your question").fill("I cannot breathe");
+  await page.getByLabel("Your question").pressSequentially("I cannot breathe");
   await page.getByRole("button", { name: "Send question" }).click();
   await expect(
     page.getByRole("article", { name: "Urgent help" }).getByRole("alert"),
@@ -38,9 +81,15 @@ test("updates a community carpool projection and exports checked actions", async
   page,
 }) => {
   await page.goto("/community");
-  await page.getByLabel("Participating drivers").fill("5");
-  await page.getByLabel("One-way distance (km)").fill("3");
-  await page.getByLabel("Travel days per week").fill("4");
+  for (const [label, value] of [
+    ["Participating drivers", "5"],
+    ["One-way distance (km)", "3"],
+    ["Travel days per week", "4"],
+  ]) {
+    const input = page.getByLabel(label);
+    await input.press("ControlOrMeta+a");
+    await input.pressSequentially(value);
+  }
   await expect(page.locator(".aero-projection")).toContainText("48");
   const boxes = page.locator(".aero-week input[type=checkbox]");
   await expect(boxes).toHaveCount(7);

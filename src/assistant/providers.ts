@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { guidance } from "@/knowledge/guidance";
 import { readLimitedJson } from "@/server/http";
+import { readRuntimeConfig } from "@/server/runtime-config";
 import {
   defaultWeek,
   priorities,
@@ -195,7 +196,7 @@ async function generateLocal(
   return plan;
 }
 export function configuredProvider(
-  config: Readonly<Record<string, string | undefined>> = process.env,
+  config: Readonly<Record<string, string | undefined>> = readRuntimeConfig(),
 ): AIProvider | null {
   const selected = config.AEROVA_AI_PROVIDER ?? "gemini";
   if (selected === "gemini") {

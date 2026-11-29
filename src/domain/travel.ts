@@ -59,6 +59,7 @@ export interface TravelScenario {
   baseline: Trip;
   alternative: Trip;
 }
+const MONTHS_PER_YEAR = 12;
 
 // distanceKm is actual distance travelled; the scenario UI accepts one-way distance and doubles it once.
 export function tripEmissions(distanceKm: number, trip: Trip): number | null {
@@ -108,17 +109,37 @@ export function compareTrips({
   const daily = baselineDay - alternativeDay;
   const weekly = daily * changedDays;
   const annual = weekly * weeks;
+  const baselineWeek = baselineDay * days;
+  const alternativeWeek =
+    baselineDay * (days - changedDays) + alternativeDay * changedDays;
+  const baselineYear = baselineWeek * weeks;
+  const alternativeYear = alternativeWeek * weeks;
   return {
     baselineDay,
     alternativeDay,
     daily,
     weekly,
-    monthly: annual / 12,
+    monthly: annual / MONTHS_PER_YEAR,
     annual,
-    baselineWeek: baselineDay * days,
-    alternativeWeek:
-      baselineDay * (days - changedDays) + alternativeDay * changedDays,
+    baselineWeek,
+    alternativeWeek,
+    baselineMonth: baselineYear / MONTHS_PER_YEAR,
+    alternativeMonth: alternativeYear / MONTHS_PER_YEAR,
+    baselineYear,
+    alternativeYear,
   };
+}
+
+export type TravelComparison = NonNullable<ReturnType<typeof compareTrips>>;
+
+export function canDisplacePrivateTrip(
+  baseline: TravelMode,
+  alternative: TravelMode,
+): boolean {
+  return (
+    privateModes.includes(baseline) &&
+    (!privateModes.includes(alternative) || alternative === "carpool")
+  );
 }
 
 export function privateKmAvoided(
@@ -130,10 +151,8 @@ export function privateKmAvoided(
   if (
     !within(distanceKm, 0, 1000) ||
     !usualVehicleStayedParked ||
-    !privateModes.includes(baseline)
+    !canDisplacePrivateTrip(baseline, alternative)
   )
     return 0;
-  return !privateModes.includes(alternative) || alternative === "carpool"
-    ? distanceKm
-    : 0;
+  return distanceKm;
 }

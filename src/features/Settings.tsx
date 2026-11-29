@@ -15,61 +15,66 @@ import { useAerova, locationKey } from "@/app-state";
 import {
   defaultProfile,
   isProfile,
-  profileOptions,
+  isProfileOption,
+  type ProfileOptionKey,
   type Profile,
 } from "@/preferences";
 import { LocationPicker } from "@/ui/LocationPicker";
 import { Modal } from "@/ui/Modal";
 
-const choices: Record<keyof typeof profileOptions, [string, string][]> = {
-  household: [
-    ["Individual", "एक व्यक्ति"],
-    ["Couple", "दंपति"],
-    ["Family with children", "बच्चों वाला परिवार"],
-    ["Family with older adults", "बुज़ुर्गों वाला परिवार"],
-    ["Multigenerational household", "कई पीढ़ियों वाला परिवार"],
-    ["Community representative", "समुदाय प्रतिनिधि"],
-  ],
-  lifestyle: [
-    ["Student", "विद्यार्थी"],
-    ["Office worker", "कार्यालय कर्मी"],
-    ["Work from home", "घर से काम"],
-    ["Outdoor worker", "बाहरी कामगार"],
-    ["Homemaker", "गृह प्रबंधक"],
-    ["Retired", "सेवानिवृत्त"],
-    ["Frequent commuter", "नियमित यात्री"],
-  ],
-  transport: [
-    ["Petrol car", "पेट्रोल कार"],
-    ["Diesel car", "डीज़ल कार"],
-    ["Motorcycle", "मोटरसाइकिल"],
-    ["Electric car", "इलेक्ट्रिक कार"],
-    ["Carpool", "साझा कार"],
-    ["Bus", "बस"],
-    ["Metro or train", "मेट्रो या ट्रेन"],
-    ["Bicycle", "साइकिल"],
-    ["Walking", "पैदल"],
-    ["Work from home", "घर से काम"],
-  ],
-  budget: [
-    ["No additional spending", "अतिरिक्त खर्च नहीं"],
-    ["Low-cost changes", "कम खर्च"],
-    ["Flexible budget", "लचीला बजट"],
-  ],
-  home: [
-    ["Apartment", "फ़्लैट"],
-    ["Independent house", "स्वतंत्र मकान"],
-  ],
-  fuel: [
-    ["Gas / LPG", "गैस / एलपीजी"],
-    ["Electric / induction", "बिजली / इंडक्शन"],
-    ["Solid fuel", "ठोस ईंधन"],
-  ],
-  ventilation: [
-    ["Typical", "सामान्य"],
-    ["Limited airflow", "सीमित वायु प्रवाह"],
-    ["Cross ventilation", "आर-पार हवा"],
-  ],
+type ChoiceLabels = {
+  [Key in ProfileOptionKey]: Record<Profile[Key], [en: string, hi: string]>;
+};
+
+const choices: ChoiceLabels = {
+  household: {
+    individual: ["Individual", "एक व्यक्ति"],
+    couple: ["Couple", "दंपति"],
+    children: ["Family with children", "बच्चों वाला परिवार"],
+    elders: ["Family with older adults", "बुज़ुर्गों वाला परिवार"],
+    multigenerational: ["Multigenerational household", "कई पीढ़ियों वाला परिवार"],
+    community: ["Community representative", "समुदाय प्रतिनिधि"],
+  },
+  lifestyle: {
+    student: ["Student", "विद्यार्थी"],
+    office: ["Office worker", "कार्यालय कर्मी"],
+    remote: ["Work from home", "घर से काम"],
+    outdoor: ["Outdoor worker", "बाहरी कामगार"],
+    homemaker: ["Homemaker", "गृह प्रबंधक"],
+    retired: ["Retired", "सेवानिवृत्त"],
+    commuter: ["Frequent commuter", "नियमित यात्री"],
+  },
+  transport: {
+    petrol: ["Petrol car", "पेट्रोल कार"],
+    diesel: ["Diesel car", "डीज़ल कार"],
+    motorcycle: ["Motorcycle", "मोटरसाइकिल"],
+    ev: ["Electric car", "इलेक्ट्रिक कार"],
+    carpool: ["Carpool", "साझा कार"],
+    bus: ["Bus", "बस"],
+    metro: ["Metro or train", "मेट्रो या ट्रेन"],
+    bicycle: ["Bicycle", "साइकिल"],
+    walk: ["Walking", "पैदल"],
+    remote: ["Work from home", "घर से काम"],
+  },
+  budget: {
+    zero: ["No additional spending", "अतिरिक्त खर्च नहीं"],
+    low: ["Low-cost changes", "कम खर्च"],
+    flexible: ["Flexible budget", "लचीला बजट"],
+  },
+  home: {
+    apartment: ["Apartment", "फ़्लैट"],
+    house: ["Independent house", "स्वतंत्र मकान"],
+  },
+  fuel: {
+    gas: ["Gas / LPG", "गैस / एलपीजी"],
+    electric: ["Electric / induction", "बिजली / इंडक्शन"],
+    solid: ["Solid fuel", "ठोस ईंधन"],
+  },
+  ventilation: {
+    typical: ["Typical", "सामान्य"],
+    limited: ["Limited airflow", "सीमित वायु प्रवाह"],
+    cross: ["Cross ventilation", "आर-पार हवा"],
+  },
 };
 const labels: Record<keyof typeof choices, [string, string]> = {
   household: ["Household type", "परिवार का प्रकार"],
@@ -95,21 +100,27 @@ export default function Settings() {
     li = hi ? 1 : 0;
   const [draft, setDraft] = useState<Profile>(profile),
     [dialog, setDialog] = useState<"erase" | "location" | null>(null),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState<{ text: string; error?: true } | null>(null);
   useEffect(() => {
     setDraft(profile);
   }, [profile]);
   const change = <K extends keyof Profile>(k: K, v: Profile[K]) => {
     setDraft((prev) => ({ ...prev, [k]: v }));
-    setNotice("");
+    setNotice(null);
   };
-  const field = (k: keyof typeof choices) => (
+  const field = <Key extends ProfileOptionKey,>(k: Key) => (
     <label className="field" key={k}>
       {labels[k][li]}
-      <select value={draft[k]} onChange={(e) => change(k, e.target.value)}>
-        {profileOptions[k].map((v, i) => (
-          <option key={v} value={v}>
-            {choices[k][i][li]}
+      <select
+        value={draft[k]}
+        onChange={(event) => {
+          const option = event.target.value;
+          if (isProfileOption(k, option)) change(k, option);
+        }}
+      >
+        {Object.entries<[string, string]>(choices[k]).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label[li]}
           </option>
         ))}
       </select>
@@ -134,15 +145,16 @@ export default function Settings() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!isProfile(draft)) {
-            setNotice(
-              hi ? "दी गई जानकारी जाँचें।" : "Check the household details.",
-            );
+            setNotice({
+              text: hi ? "दी गई जानकारी जाँचें।" : "Check the household details.",
+              error: true,
+            });
             return;
           }
           setProfile(draft);
-          setNotice(
-            hi ? "घर की प्रोफ़ाइल सहेजी गई।" : "Household profile saved.",
-          );
+          setNotice({
+            text: hi ? "घर की प्रोफ़ाइल सहेजी गई।" : "Household profile saved.",
+          });
         }}
       >
         <section className="panel form-panel">
@@ -252,11 +264,11 @@ export default function Settings() {
             <Save size={16} />
             {hi ? "घर की प्रोफ़ाइल सहेजें" : "Save household profile"}
           </button>
-          <span role="status">
+          <span role={notice?.error ? "alert" : "status"}>
             {notice && (
               <>
-                <Check size={15} />
-                {notice}
+                {!notice.error && <Check size={15} aria-hidden="true" />}
+                {notice.text}
               </>
             )}
           </span>
@@ -349,10 +361,20 @@ export default function Settings() {
             <button
               className="button danger-fill"
               onClick={() => {
-                resetData();
-                setDraft(defaultProfile);
                 setDialog(null);
-                setNotice("Local data erased.");
+                if (resetData()) {
+                  setDraft(defaultProfile);
+                  setNotice({
+                    text: hi ? "स्थानीय डेटा मिटा दिया गया।" : "Local data erased.",
+                  });
+                } else {
+                  setNotice({
+                    text: hi
+                      ? "ब्राउज़र ने कुछ डेटा मिटाने से रोका। ब्राउज़र सेटिंग्स में इस साइट का डेटा मिटाएँ।"
+                      : "The browser blocked clearing some data. Clear this site's data in your browser settings.",
+                    error: true,
+                  });
+                }
               }}
             >
               {hi ? "मिटाने की पुष्टि करें" : "Confirm erase"}

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HttpError, readLimitedJson } from "@/server/http";
+import { readRuntimeConfig } from "@/server/runtime-config";
 import {
   isTimeZone,
   MAX_CLOCK_SKEW_MS,
@@ -45,11 +46,8 @@ function unavailable(): HttpError {
 async function requestProvider(
   endpoint: keyof typeof endpoints,
   params: Record<string, string>,
+  key: string | null = readRuntimeConfig().OPEN_METEO_API_KEY?.trim() || null,
 ): Promise<unknown> {
-  const key =
-    typeof process !== "undefined"
-      ? process.env.OPEN_METEO_API_KEY?.trim()
-      : undefined;
   const url = new URL(endpoints[endpoint][key ? 1 : 0]);
   url.search = new URLSearchParams(params).toString();
   if (key) url.searchParams.set("apikey", key);
@@ -246,6 +244,7 @@ function normalizeWeather(raw: unknown, now: number): Environment["weather"] {
 
 export async function fetchLiveEnvironment(
   location: Location,
+  apiKey?: string | null,
 ): Promise<Environment> {
   const common = {
     latitude: String(roundCoordinate(location.lat)),
@@ -254,19 +253,27 @@ export async function fetchLiveEnvironment(
     timeformat: "unixtime",
   };
   const [air, weather] = await Promise.all([
-    requestProvider("air", {
-      ...common,
-      current: ["us_aqi", ...Object.values(fields)].join(","),
-      hourly: "us_aqi,pm2_5",
-      forecast_days: "4",
-    }),
-    requestProvider("weather", {
-      ...common,
-      current: "temperature_2m,relative_humidity_2m,wind_speed_10m",
-      temperature_unit: "celsius",
-      wind_speed_unit: "kmh",
-      forecast_days: "1",
-    }).catch(() => null),
+    requestProvider(
+      "air",
+      {
+        ...common,
+        current: ["us_aqi", ...Object.values(fields)].join(","),
+        hourly: "us_aqi,pm2_5",
+        forecast_days: "4",
+      },
+      apiKey,
+    ),
+    requestProvider(
+      "weather",
+      {
+        ...common,
+        current: "temperature_2m,relative_humidity_2m,wind_speed_10m",
+        temperature_unit: "celsius",
+        wind_speed_unit: "kmh",
+        forecast_days: "1",
+      },
+      apiKey,
+    ).catch(() => null),
   ]);
   const now = Date.now();
   const snapshot = normalizeAir(air, location.timezone, now);
@@ -279,13 +286,15 @@ const searchResult = z.object({
   generationtime_ms: z.number().optional(),
 });
 
-export async function fetchLocations(query: string): Promise<Location[]> {
-  const raw = await requestProvider("geocode", {
-    name: query,
-    count: "8",
-    format: "json",
-    language: "en",
-  });
+export async function fetchLocations(
+  query: string,
+  apiKey?: string | null,
+): Promise<Location[]> {
+  const raw = await requestProvider(
+    "geocode",
+    { name: query, count: "8", format: "json", language: "en" },
+    apiKey,
+  );
   const parsed = searchResult.safeParse(raw);
   if (
     !parsed.success ||

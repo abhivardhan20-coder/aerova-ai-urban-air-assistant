@@ -50,11 +50,6 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
       fullPage: true,
     });
   }
-  await page.getByRole("slider", { name: "Explore forecast hours" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(
-    page.getByRole("slider", { name: "Explore forecast hours" }),
-  ).toHaveAttribute("aria-valuenow", "1");
   await expectAccessible(page, "Overview in English light mode");
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await page
@@ -71,6 +66,42 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
   });
   await expectAccessible(page, "Overview in Hindi dark mode");
   expect(errors).toEqual([]);
+});
+
+test("explores forecast hours with arrow keys and jumps to the endpoints", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const slider = page.getByRole("slider", { name: "Explore forecast hours" });
+  await slider.focus();
+  for (const [key, hour] of [
+    ["ArrowUp", "1"],
+    ["ArrowRight", "2"],
+    ["ArrowDown", "1"],
+    ["ArrowLeft", "0"],
+    ["ArrowLeft", "0"],
+    ["End", "23"],
+    ["ArrowUp", "23"],
+    ["Home", "0"],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(slider).toHaveAttribute("aria-valuenow", hour);
+  }
+});
+
+test("exposes the forecast range as an accessible description in both languages", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("slider", { name: "Explore forecast hours" }),
+  ).toHaveAccessibleDescription(/Forecast US AQI ranges from \d+ – \d+/);
+  await page
+    .getByRole("combobox", { name: "Interface language" })
+    .selectOption("hi");
+  await expect(
+    page.getByRole("slider", { name: "पूर्वानुमान में घंटे देखें" }),
+  ).toHaveAccessibleDescription(/अनुमानित सूचकांक सीमा \d+ – \d+/);
 });
 
 for (const layout of [
@@ -96,6 +127,23 @@ for (const layout of [
     }
   });
 }
+
+test.describe("touch forecast", () => {
+  test.use({ hasTouch: true });
+
+  test("selects a forecast hour with a stationary touch tap", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const slider = page.getByRole("slider", { name: "Explore forecast hours" });
+    await expect(slider).toHaveAttribute("aria-valuenow", "0");
+    const bounds = await slider.boundingBox();
+    if (!bounds) throw new Error("The forecast chart is missing.");
+    await slider.tap({
+      position: { x: Math.floor(bounds.width * 0.85), y: 40 },
+    });
+    await expect(slider).not.toHaveAttribute("aria-valuenow", "0");
+  });
+});
 
 test("supports the skip link and returns keyboard focus after closing location selection", async ({
   page,

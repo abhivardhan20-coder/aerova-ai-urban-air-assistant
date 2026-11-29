@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import { ChartNoAxesCombined, Table2 } from "lucide-react";
 import { useAerova } from "@/app-state";
 import type { Environment } from "@/environment/types";
@@ -35,6 +42,7 @@ export default function Forecast() {
   const [chartWidth, setChartWidth] = useState(640);
   const chart = useRef<HTMLDivElement>(null);
   const grad = useId().replace(/:/g, "");
+  const rangeId = useId();
   const hours = useMemo(
     () =>
       env?.hourly
@@ -72,8 +80,19 @@ export default function Forecast() {
     } else segment.push({ x: x(i), y: y(h.aqi) });
   });
   if (segment.length) parts.push(segment);
-  const idx = Math.min(selected, Math.max(0, hours.length - 1)),
-    point = hours[idx];
+  const lastHour = Math.max(0, hours.length - 1);
+  const idx = Math.min(selected, lastHour);
+  const point = hours[idx];
+  const aqiUnavailable = hi ? "AQI अनुमान उपलब्ध नहीं" : "US AQI unavailable";
+  function selectHour(index: number) {
+    setSelected(Math.max(0, Math.min(lastHour, index)));
+  }
+  function selectAtPointer(event: PointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width) return;
+    const chartX = ((event.clientX - bounds.left) / bounds.width) * W;
+    selectHour(Math.round(((chartX - left) / (right - left)) * lastHour));
+  }
   const stamp = (h: Hour, full = false) =>
     fmt(h.time, env?.timezone ?? "UTC", lang, full);
   const choose = (num: 24 | 72) => {
@@ -153,6 +172,10 @@ export default function Forecast() {
         </div>
       ) : (
         <>
+          <span id={rangeId} hidden>
+            {hi ? "अनुमानित सूचकांक सीमा " : "Forecast US AQI ranges from "}
+            {Math.min(...numeric)} – {Math.max(...numeric)}
+          </span>
           <div
             ref={chart}
             className="chart-wrap"
@@ -161,57 +184,45 @@ export default function Forecast() {
             aria-label={
               hi ? "पूर्वानुमान में घंटे देखें" : "Explore forecast hours"
             }
+            aria-describedby={rangeId}
             aria-valuemin={0}
-            aria-valuemax={hours.length - 1}
+            aria-valuemax={lastHour}
             aria-valuenow={idx}
             aria-valuetext={
               point
-                ? stamp(point, true) + " · US AQI " + (point.aqi ?? "—")
+                ? stamp(point, true) + " · " +
+                  (point.aqi === null
+                    ? aqiUnavailable
+                    : "US AQI " + point.aqi)
                 : undefined
             }
             onKeyDown={(e) => {
-              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                e.preventDefault();
-                setSelected(
-                  Math.max(
-                    0,
-                    Math.min(
-                      hours.length - 1,
-                      idx + (e.key === "ArrowRight" ? 1 : -1),
-                    ),
-                  ),
-                );
+              let next: number;
+              switch (e.key) {
+                case "ArrowRight":
+                case "ArrowUp":
+                  next = idx + 1;
+                  break;
+                case "ArrowLeft":
+                case "ArrowDown":
+                  next = idx - 1;
+                  break;
+                case "Home":
+                  next = 0;
+                  break;
+                case "End":
+                  next = lastHour;
+                  break;
+                default:
+                  return;
               }
+              e.preventDefault();
+              selectHour(next);
             }}
-            onPointerMove={(e) => {
-              const b = e.currentTarget.getBoundingClientRect();
-              setSelected(
-                Math.max(
-                  0,
-                  Math.min(
-                    hours.length - 1,
-                    Math.round(
-                      ((((e.clientX - b.left) / b.width) * W - left) /
-                        (right - left)) *
-                        (hours.length - 1),
-                    ),
-                  ),
-                ),
-              );
-            }}
+            onPointerDown={selectAtPointer}
+            onPointerMove={selectAtPointer}
           >
-            <svg
-              viewBox={`0 0 ${W} ${H}`}
-              role="img"
-              aria-label={
-                (hi
-                  ? "अनुमानित सूचकांक सीमा "
-                  : "Forecast US AQI ranges from ") +
-                Math.min(...numeric) +
-                " – " +
-                Math.max(...numeric)
-              }
-            >
+            <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
               <defs>
                 <linearGradient id={grad} x1="0" y1="0" x2="0" y2="1">
                   <stop stopColor="#72b99d" stopOpacity=".38" />

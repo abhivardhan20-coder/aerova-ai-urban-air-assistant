@@ -6,7 +6,7 @@ import {
   topicsFor,
   type Topic,
 } from "@/knowledge/guidance";
-import { profileOptions } from "@/preferences";
+import { isProfileOption, profileOptionKeys } from "@/preferences";
 import { budgets, weekCatalog } from "./community";
 import { scenarioFor } from "./scenarios";
 import { asksForTreatment, hasUrgentSymptoms, redactText } from "./safety";
@@ -159,11 +159,9 @@ function coarseProfile(
   profile: AssistantRequest["profile"],
 ): Record<string, string | boolean> {
   const out: Record<string, string | boolean> = {};
-  for (const key of Object.keys(
-    profileOptions,
-  ) as (keyof typeof profileOptions)[]) {
+  for (const key of profileOptionKeys) {
     const value = profile[key];
-    if (value && profileOptions[key].includes(value)) out[key] = value;
+    if (isProfileOption(key, value)) out[key] = value;
   }
   for (const key of ["exhaust", "purifier", "transit"] as const)
     if (typeof profile[key] === "boolean") out[key] = profile[key];

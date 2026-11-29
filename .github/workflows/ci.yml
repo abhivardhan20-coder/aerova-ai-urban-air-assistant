@@ -18,9 +18,10 @@ jobs:
       - run: npm run lint
       - run: npm run coverage
       - run: npm run build:site
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run e2e
         env:
           AEROVA_TEST_WORKER: "1"
+          AEROVA_CROSS_BROWSER: "1"
       - run: npm run audit:source
       - run: npm audit --audit-level=high

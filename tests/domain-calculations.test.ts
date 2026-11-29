@@ -56,6 +56,9 @@ describe("commuting scenarios", () => {
     expect(result.weekly).toBeCloseTo(4.8456);
     expect(result.annual).toBeCloseTo(232.5888);
     expect(result.monthly * 12).toBeCloseTo(result.annual);
+    expect(result.baselineYear).toBeCloseTo(775.296);
+    expect(result.alternativeYear).toBeCloseTo(542.7072);
+    expect(result.baselineMonth - result.alternativeMonth).toBeCloseTo(result.monthly);
   });
   it("preserves increases and allows zero proposed changes", () => {
     expect(

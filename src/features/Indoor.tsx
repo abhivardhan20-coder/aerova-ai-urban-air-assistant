@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Fan, House, ListChecks, Ruler } from "lucide-react";
 import { useAerova, useStored } from "@/app-state";
+import { isProfileOption } from "@/preferences";
 import {
   assessIndoor,
   budgetNames,
@@ -166,9 +167,11 @@ export default function Indoor() {
               {t("Spending limit", "खर्च सीमा")}
               <select
                 value={profile.budget}
-                onChange={(e) =>
-                  setProfile((old) => ({ ...old, budget: e.target.value }))
-                }
+                onChange={(event) => {
+                  const budget = event.target.value;
+                  if (isProfileOption("budget", budget))
+                    setProfile((old) => ({ ...old, budget }));
+                }}
               >
                 {(Object.keys(budgetNames) as Budget[]).map((key) => (
                   <option value={key} key={key}>
@@ -189,9 +192,11 @@ export default function Indoor() {
                   {t("Cooking fuel", "खाना पकाने का ईंधन")}
                   <select
                     value={profile.fuel}
-                    onChange={(e) =>
-                      setProfile((old) => ({ ...old, fuel: e.target.value }))
-                    }
+                    onChange={(event) => {
+                      const fuel = event.target.value;
+                      if (isProfileOption("fuel", fuel))
+                        setProfile((old) => ({ ...old, fuel }));
+                    }}
                   >
                     <option value="gas">
                       {t("Gas / LPG", "गैस / एलपीजी")}

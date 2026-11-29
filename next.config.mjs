@@ -1,6 +1,6 @@
 import { responseHeaders } from "./scripts/headers.mjs";
 
-export default {
+const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   async headers() {
@@ -15,3 +15,4 @@ export default {
     ];
   },
 };
+export default nextConfig;

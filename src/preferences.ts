@@ -1,7 +1,7 @@
 import type { Location } from "./environment/types";
 import { objectLike } from "./domain/shared";
 
-export const profileOptions = {
+const profileOptions = {
   household: [
     "individual",
     "couple",
@@ -35,8 +35,24 @@ export const profileOptions = {
   home: ["apartment", "house"],
   fuel: ["gas", "electric", "solid"],
   ventilation: ["typical", "limited", "cross"],
+} as const;
+export type ProfileOptionKey = keyof typeof profileOptions;
+type ProfileChoices = {
+  [Key in ProfileOptionKey]: (typeof profileOptions)[Key][number];
 };
-export type Profile = Record<keyof typeof profileOptions, string> & {
+export const profileOptionKeys = Object.keys(profileOptions) as ProfileOptionKey[];
+
+export function isProfileOption<Key extends ProfileOptionKey>(
+  key: Key,
+  value: unknown,
+): value is Profile[Key] {
+  return (
+    typeof value === "string" &&
+    profileOptions[key].some((option) => option === value)
+  );
+}
+
+export type Profile = ProfileChoices & {
   exhaust: boolean;
   purifier: boolean;
   householdSize: number;
@@ -78,10 +94,7 @@ const bounded = (v: unknown, lo: number, hi: number): v is number =>
 export function isProfile(v: unknown): v is Profile {
   if (!objectLike(v)) return false;
   return (
-    Object.entries(profileOptions).every(([k, options]) => {
-      const setting = v[k];
-      return typeof setting === "string" && options.includes(setting);
-    }) &&
+    profileOptionKeys.every((key) => isProfileOption(key, v[key])) &&
     ["exhaust", "purifier", "transit", "sensitive"].every(
       (k) => typeof v[k] === "boolean",
     ) &&

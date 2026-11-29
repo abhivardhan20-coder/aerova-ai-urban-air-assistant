@@ -7,8 +7,20 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     coverage: {
       provider: "v8",
-      include: ["src/domain/**/*.ts", "src/environment/**/*.ts"],
+      include: [
+        "src/domain/**/*.ts",
+        "src/environment/**/*.ts",
+        "src/assistant/**/*.ts",
+        "src/server/**/*.ts",
+        "scripts/worker.ts",
+      ],
+      exclude: [
+        "src/environment/browser.ts",
+        "src/environment/useAirQuality.ts",
+        "src/assistant/client.ts",
+      ],
       reporter: ["text", "json-summary"],
+      thresholds: { statements: 90, branches: 80, functions: 90, lines: 93 },
     },
   },
 });

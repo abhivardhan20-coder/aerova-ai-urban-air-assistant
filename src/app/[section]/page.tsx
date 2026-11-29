@@ -1,36 +1,40 @@
 import { notFound } from "next/navigation";
 import { Shell } from "@/ui/Shell";
-import { createElement } from "react";
+import {
+  isToolSection,
+  sectionNames,
+  toolSections,
+  type ToolSection,
+} from "@/ui/sections";
+import type { ComponentType } from "react";
 
 const pages = {
-  assistant: {
-    title: "AI Assistant",
-    load: () => import("@/features/Assistant"),
-  },
-  planner: { title: "Daily Planner", load: () => import("@/features/Planner") },
-  indoor: { title: "Indoor Air", load: () => import("@/features/Indoor") },
-  family: { title: "Family Care", load: () => import("@/features/Family") },
-  travel: {
-    title: "Sustainable Travel",
-    load: () => import("@/features/Travel"),
-  },
-  impact: { title: "Impact Tracker", load: () => import("@/features/Impact") },
-  community: { title: "Community", load: () => import("@/features/Community") },
-  settings: { title: "Settings", load: () => import("@/features/Settings") },
-};
+  assistant: () => import("@/features/Assistant"),
+  planner: () => import("@/features/Planner"),
+  indoor: () => import("@/features/Indoor"),
+  family: () => import("@/features/Family"),
+  travel: () => import("@/features/Travel"),
+  impact: () => import("@/features/Impact"),
+  community: () => import("@/features/Community"),
+  settings: () => import("@/features/Settings"),
+} satisfies Record<ToolSection, () => Promise<{ default: ComponentType }>>;
+
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return Object.keys(pages).map((section) => ({ section }));
+  return toolSections.map((section) => ({ section }));
 }
 type Props = { params: Promise<{ section: string }> };
-const isPage = (s: string): s is keyof typeof pages => Object.hasOwn(pages, s);
 export async function generateMetadata({ params }: Props) {
   const { section } = await params;
-  return { title: isPage(section) ? pages[section].title : "Page unavailable" };
+  return { title: isToolSection(section) ? sectionNames[section].en : "Page unavailable" };
 }
 export default async function ToolPage({ params }: Props) {
   const { section } = await params;
-  if (!isPage(section)) notFound();
-  const Page = (await pages[section].load()).default;
-  return <Shell section={section}>{createElement(Page)}</Shell>;
+  if (!isToolSection(section)) notFound();
+  const Page = (await pages[section]()).default;
+  return (
+    <Shell section={section}>
+      <Page />
+    </Shell>
+  );
 }

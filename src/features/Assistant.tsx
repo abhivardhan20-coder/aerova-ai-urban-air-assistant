@@ -79,6 +79,7 @@ function Conversation() {
   async function ask(text: string) {
     const value = text.trim();
     if (value.length < 2 || value.length > 1000 || busy) return;
+    field.current?.focus();
     setPending(value);
     setQuestion("");
     const history = turns.slice(-2).flatMap((t) => [

@@ -214,6 +214,61 @@ test("personalization persists, language and theme switch, and reset clears loca
   await expect(page.getByLabel("Household type")).toHaveValue("individual");
 });
 
+test("updates the theme for the current page when browser storage is full", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const themeKey = "aerova.v1.theme";
+    localStorage.setItem(themeKey, JSON.stringify("light"));
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key === themeKey)
+        throw new DOMException("Storage is full", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("reports a blocked data erase and still clears the session forecast", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("aerova.v1.theme", JSON.stringify("light"));
+    localStorage.setItem("aerova.v1.goal", JSON.stringify(12));
+    localStorage.setItem("unrelated-key", "keep this value");
+    sessionStorage.setItem("aerova.v1.last-air", "forecast fixture");
+    const blockedKey = Object.keys(localStorage).find((key) =>
+      key.startsWith("aerova.v1."),
+    );
+    const removeItem = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      if (this === localStorage && key === blockedKey)
+        throw new DOMException("Storage is blocked", "SecurityError");
+      removeItem.call(this, key);
+    };
+  });
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Erase local data" }).click();
+  await page.getByRole("button", { name: "Confirm erase" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The browser blocked clearing some data." }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("aerova.v1.last-air")),
+  ).toBeNull();
+  const remaining = await page.evaluate(() => ({
+    aerovaKeys: Object.keys(localStorage).filter((key) =>
+      key.startsWith("aerova.v1."),
+    ),
+    unrelated: localStorage.getItem("unrelated-key"),
+  }));
+  expect(remaining.aerovaKeys).toHaveLength(1);
+  expect(remaining.unrelated).toBe("keep this value");
+});
+
 test("mobile navigation and narrow layout", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");

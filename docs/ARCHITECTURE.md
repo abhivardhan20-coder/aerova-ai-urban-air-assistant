@@ -2,12 +2,12 @@
 
 | Boundary | Responsibility |
 | --- | --- |
-| `src/app` and `src/ui` | Prerendered page routes, layout, responsive navigation, forms and React rendering. |
-| `src/app-state.tsx` and `src/preferences.ts` | Validated local profile, saved locations, mode, goals and action history. Live pages reuse a recent estimate from the same tab. After a failed request, a usable older estimate displays with a stale label. |
-| `src/domain` | Pure scheduling, emission factors, scenario projections, particle CADR, household guidance, reminders and period totals. |
-| `src/environment` | Weather, air and city adapters, UTC timestamps, sample data, normalization, bounded cache and freshness. |
+| `src/app` and `src/ui` | Prerendered routes and responsive navigation share a typed bilingual page catalog. Individual routes load their own tool pages. |
+| `src/app-state.tsx`, `src/browser/storage.ts` and `src/preferences.ts` | The provider assembles UI state from validated profile choices and local records. The storage module owns persistence, in-memory fallback and erasure. |
+| `src/domain` | Pure scheduling, emission factors, scenario projections, particle CADR, household guidance, reminders and period totals. Travel computes the same comparison for the simulator and assistant. |
+| `src/environment` | Weather, air and city adapters, UTC timestamps, sample data, normalization, bounded caches and the client forecast refresh hook. |
 | `src/assistant` and `src/knowledge` | Evidence retrieval, constrained model selection, localized answer composition and clinical boundaries. |
-| `src/server/http.ts` | Bounded JSON, safe API errors and process-local request quotas. |
+| `src/server` | Shared API handlers, request-scoped deployment settings, bounded JSON, safe API errors and process-local request quotas. |
 
 ```mermaid
 sequenceDiagram
@@ -29,6 +29,6 @@ sequenceDiagram
   B->>B: Store the confirmation locally
 ```
 
-The assistant independently retrieves air data and calculates supported scenarios. Demo calls use fixed data and an independent mode. Next.js is the local and standard hosting entry point. Sites packaging reuses prerendered HTML, browser bundles, security headers and the same request handlers in a Worker. The Render-compatible container uses the same Worker via a thin Node HTTP adapter and limits local inference to loopback.
+The assistant independently retrieves air data and calculates supported scenarios. Demo calls use fixed data and an independent mode. Next.js route wrappers read Node's environment. The Sites Worker passes its request bindings to the same handlers. The Render-compatible container uses the packaged Worker through a thin Node HTTP adapter and limits local inference to loopback.
 
 The browser and server share the 15-minute refresh interval and the two-hour model age threshold. A new page reuses the tab's matching live estimate until either threshold expires. The **Refresh** control requests an update immediately. Browser requests have a 15-second deadline, and refreshes run in sequence. When an update fails, the tab retains the snapshot's original timestamps and marks it stale across pages.

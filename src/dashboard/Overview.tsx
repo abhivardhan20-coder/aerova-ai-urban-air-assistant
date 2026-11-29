@@ -22,10 +22,10 @@ import {
   TriangleAlert,
   Wind,
 } from "lucide-react";
-import { environmentalURL, useAerova } from "@/app-state";
+import { useAerova } from "@/app-state";
+import { fetchLiveAir, liveAirUrl } from "@/environment/browser";
 import {
   aqiCategory,
-  validEnvironment,
   type Environment,
   type Location,
 } from "@/environment/types";
@@ -141,12 +141,8 @@ export default function Overview() {
     }
     setPair({ city, data: null, busy: true });
     try {
-      const r = await fetch(environmentalURL(city, "live"), {
-        signal: AbortSignal.timeout(12000),
-      });
-      const d = await r.json();
-      if (!r.ok || !validEnvironment(d) || d.mode !== "live") throw Error();
-      setPair((p) => (p?.city === city ? { city, data: d, busy: false } : p));
+      const data = await fetchLiveAir(liveAirUrl(city), AbortSignal.timeout(12_000));
+      setPair((p) => (p?.city === city ? { city, data, busy: false } : p));
     } catch {
       setPair((p) =>
         p?.city === city ? { city, data: null, busy: false } : p,

@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const verifyWorker = process.env.AEROVA_TEST_WORKER === "1";
+const crossBrowser = process.env.AEROVA_CROSS_BROWSER === "1";
 const localURL = verifyWorker
   ? "http://127.0.0.1:3107"
   : "http://127.0.0.1:3106";
@@ -12,11 +13,25 @@ export default defineConfig({
   use: {
     baseURL: process.env.AEROVA_TEST_URL || localURL,
     headless: true,
-    launchOptions: process.env.AEROVA_BROWSER
-      ? { executablePath: process.env.AEROVA_BROWSER }
-      : {},
     trace: "retain-on-failure",
   },
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        browserName: "chromium",
+        launchOptions: process.env.AEROVA_BROWSER
+          ? { executablePath: process.env.AEROVA_BROWSER }
+          : {},
+      },
+    },
+    ...(crossBrowser
+      ? ([
+          { name: "firefox", use: { browserName: "firefox" } },
+          { name: "webkit", use: { browserName: "webkit" } },
+        ] as const)
+      : []),
+  ],
   webServer: process.env.AEROVA_TEST_URL
     ? undefined
     : {

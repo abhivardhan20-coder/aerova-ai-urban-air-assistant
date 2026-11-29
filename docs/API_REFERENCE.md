@@ -28,3 +28,5 @@ The dashboard requests these same-origin endpoints. They need no account. Respon
 The request validator and response types live in `src/assistant/schema.ts`. Forecast times use UTC ISO 8601. Weather fields use °C, relative humidity percentage and km/h. `updatedAt` is the air model validity time. `fetchedAt` records retrieval time. AQI always uses the US standard.
 
 Errors have the shape `{ "error": "…" }`. Expected statuses include `400` for invalid input, `403` for a disallowed browser origin, `413` for an oversized body, `415` for an unsupported request media type, `429` with `Retry-After` for rate limiting and `503` for unavailable upstream data with no usable cache. Unavailable inference returns usable guidance with an explicit origin and reason.
+
+The Sites Worker supports `HEAD` for the two `GET` endpoints and returns the corresponding status and headers with an empty body. A disallowed method on a known API route returns `405` with an `Allow` header and `Cache-Control: no-store`.
