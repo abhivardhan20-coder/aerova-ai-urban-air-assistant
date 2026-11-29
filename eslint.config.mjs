@@ -16,7 +16,6 @@ const eslintConfig = [
   // Native links work in Next and in the portable, prerendered Worker deployment.
   {
     rules: {
-      "react-hooks/set-state-in-effect": "off",
       "@next/next/no-html-link-for-pages": "off",
     },
   },

@@ -10,9 +10,16 @@ import {
 
 const url = "https://example.test/api/test";
 
+function vercelRequest(address: string): Request {
+  return new Request(url, {
+    headers: { "x-vercel-forwarded-for": address },
+  });
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("HTTP boundaries", () => {
@@ -130,15 +137,83 @@ describe("HTTP boundaries", () => {
 
   it("uses the platform-provided client IP on Vercel", () => {
     vi.stubEnv("VERCEL", "1");
-    const first = new Request(url, {
-      headers: { "x-vercel-forwarded-for": "192.0.2.1" },
-    });
-    const second = new Request(url, {
-      headers: { "x-vercel-forwarded-for": "192.0.2.2" },
-    });
+    const first = vercelRequest("192.0.2.1");
+    const second = vercelRequest("192.0.2.2");
     expect(rateLimit(first, "http-vercel-test", 1, 60_000)).toBeNull();
     expect(rateLimit(second, "http-vercel-test", 1, 60_000)).toBeNull();
     expect(rateLimit(first, "http-vercel-test", 1, 60_000)?.status).toBe(429);
+  });
+
+  it("uses the platform-provided client IP in a Cloudflare worker", () => {
+    vi.stubEnv("VERCEL", "");
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const first = new Request(url, {
+      headers: { "cf-connecting-ip": "192.0.2.1" },
+    });
+    const second = new Request(url, {
+      headers: { "cf-connecting-ip": "192.0.2.2" },
+    });
+    expect(rateLimit(first, "http-cloudflare-test", 1, 60_000)).toBeNull();
+    expect(rateLimit(second, "http-cloudflare-test", 1, 60_000)).toBeNull();
+    expect(rateLimit(first, "http-cloudflare-test", 1, 60_000)?.status).toBe(429);
+  });
+
+  it("shares a quota for missing and invalid platform client addresses", () => {
+    vi.stubEnv("VERCEL", "1");
+    const scope = "http-invalid-address";
+    expect(rateLimit(new Request(url), scope, 1, 60_000)).toBeNull();
+    const invalid = ["192.0.2.256", "abcd", ":::1", "192.0.2.1, 192.0.2.2"];
+    for (const address of invalid) {
+      expect(rateLimit(vercelRequest(address), scope, 1, 60_000)?.status).toBe(
+        429,
+      );
+    }
+    expect(rateLimit(vercelRequest("192.0.2.1"), scope, 1, 60_000)).toBeNull();
+  });
+
+  it("counts equivalent IPv6 spellings against one quota", () => {
+    vi.stubEnv("VERCEL", "1");
+    const scope = "http-ipv6";
+    expect(rateLimit(vercelRequest("2001:db8::1"), scope, 1, 60_000)).toBeNull();
+    expect(
+      rateLimit(vercelRequest("2001:0DB8:0:0:0:0:0:1"), scope, 1, 60_000)
+        ?.status,
+    ).toBe(429);
+    expect(rateLimit(vercelRequest("2001:db8::2"), scope, 1, 60_000)).toBeNull();
+  });
+
+  it("preserves active quotas at capacity and reuses expired slots", () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.parse("2026-11-26T12:00:00Z");
+    vi.setSystemTime(start);
+    const scope = "http-at-capacity";
+    const first = vercelRequest("192.0.2.1");
+    expect(rateLimit(first, scope, 1, 60_000)).toBeNull();
+
+    vi.setSystemTime(start + 1000);
+    for (let index = 0; index < 2047; index++) {
+      const address = `10.0.${Math.floor(index / 256)}.${index % 256}`;
+      expect(rateLimit(vercelRequest(address), scope, 1, 60_000)).toBeNull();
+    }
+
+    const overflow = vercelRequest("192.0.2.2");
+    const fresh = vercelRequest("192.0.2.3");
+    expect(rateLimit(overflow, scope, 1, 60_000)).toBeNull();
+    const blocked = rateLimit(fresh, scope, 1, 60_000);
+    expect(blocked?.status).toBe(429);
+    expect(blocked?.headers.get("retry-after")).toBe("60");
+    expect(rateLimit(first, scope, 1, 60_000)?.status).toBe(429);
+    expect(rateLimit(fresh, "http-capacity-other-route", 1, 60_000)).toBeNull();
+
+    vi.setSystemTime(start + 60_000);
+    expect(rateLimit(fresh, scope, 1, 60_000)).toBeNull();
+    expect(rateLimit(vercelRequest("10.0.0.1"), scope, 1, 60_000)?.status).toBe(
+      429,
+    );
+    const stillBlocked = rateLimit(overflow, scope, 1, 60_000);
+    expect(stillBlocked?.status).toBe(429);
+    expect(stillBlocked?.headers.get("retry-after")).toBe("1");
   });
 
   it("bounds retained cache entries and keeps recently used locations", () => {

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   House,
@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useAerova, locationKey } from "@/app-state";
 import {
-  defaultProfile,
   isProfile,
   isProfileOption,
   type ProfileOptionKey,
@@ -32,7 +31,10 @@ const choices: ChoiceLabels = {
     couple: ["Couple", "दंपति"],
     children: ["Family with children", "बच्चों वाला परिवार"],
     elders: ["Family with older adults", "बुज़ुर्गों वाला परिवार"],
-    multigenerational: ["Multigenerational household", "कई पीढ़ियों वाला परिवार"],
+    multigenerational: [
+      "Multigenerational household",
+      "कई पीढ़ियों वाला परिवार",
+    ],
     community: ["Community representative", "समुदाय प्रतिनिधि"],
   },
   lifestyle: {
@@ -98,17 +100,21 @@ export default function Settings() {
     } = useAerova(),
     hi = lang === "hi",
     li = hi ? 1 : 0;
-  const [draft, setDraft] = useState<Profile>(profile),
+  const [edit, setEdit] = useState<{ source: Profile; draft: Profile } | null>(
+      null,
+    ),
     [dialog, setDialog] = useState<"erase" | "location" | null>(null),
     [notice, setNotice] = useState<{ text: string; error?: true } | null>(null);
-  useEffect(() => {
-    setDraft(profile);
-  }, [profile]);
+  if (edit && edit.source !== profile) setEdit(null);
+  const draft = edit?.source === profile ? edit.draft : profile;
   const change = <K extends keyof Profile>(k: K, v: Profile[K]) => {
-    setDraft((prev) => ({ ...prev, [k]: v }));
+    setEdit((prev) => ({
+      source: profile,
+      draft: { ...(prev?.source === profile ? prev.draft : profile), [k]: v },
+    }));
     setNotice(null);
   };
-  const field = <Key extends ProfileOptionKey,>(k: Key) => (
+  const field = <Key extends ProfileOptionKey>(k: Key) => (
     <label className="field" key={k}>
       {labels[k][li]}
       <select
@@ -146,12 +152,15 @@ export default function Settings() {
           e.preventDefault();
           if (!isProfile(draft)) {
             setNotice({
-              text: hi ? "दी गई जानकारी जाँचें।" : "Check the household details.",
+              text: hi
+                ? "दी गई जानकारी जाँचें।"
+                : "Check the household details.",
               error: true,
             });
             return;
           }
           setProfile(draft);
+          setEdit(null);
           setNotice({
             text: hi ? "घर की प्रोफ़ाइल सहेजी गई।" : "Household profile saved.",
           });
@@ -363,9 +372,11 @@ export default function Settings() {
               onClick={() => {
                 setDialog(null);
                 if (resetData()) {
-                  setDraft(defaultProfile);
+                  setEdit(null);
                   setNotice({
-                    text: hi ? "स्थानीय डेटा मिटा दिया गया।" : "Local data erased.",
+                    text: hi
+                      ? "स्थानीय डेटा मिटा दिया गया।"
+                      : "Local data erased.",
                   });
                 } else {
                   setNotice({

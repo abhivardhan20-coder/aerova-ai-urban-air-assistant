@@ -322,7 +322,17 @@ export default function Forecast() {
         demo={mode === "demo"}
       />
       {table && hours.length > 0 && (
-        <div className="table-scroll" id={tableId}>
+        <div
+          className="table-scroll"
+          id={tableId}
+          role="region"
+          aria-label={
+            hi
+              ? "स्क्रॉल करने योग्य पूर्वानुमान डेटा"
+              : "Scrollable forecast data"
+          }
+          tabIndex={0}
+        >
           <table aria-label={hi ? "पूर्वानुमान डेटा" : "Forecast data"}>
             <thead>
               <tr>

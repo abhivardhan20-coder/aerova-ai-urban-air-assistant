@@ -111,9 +111,17 @@ export async function readJsonBody(
   return readLimitedJson(request, maxBytes);
 }
 
-const limits = new BoundedCache<{ hits: number; resetAt: number }>(2048);
+type RateLimitBucket = { hits: number; resetAt: number };
+type RateLimitScope = {
+  clients: Map<string, RateLimitBucket>;
+  nextExpiry: number;
+  shared?: RateLimitBucket;
+};
 
-function clientBucket(request: Request): string {
+const rateLimitClientCapacity = 2048;
+const rateLimitScopes = new Map<string, RateLimitScope>();
+
+function clientAddress(request: Request): string | null {
   // Both headers are trusted only inside their corresponding hosting platform.
   let address: string | null = null;
   if (typeof process !== "undefined" && process.env.VERCEL === "1") {
@@ -124,10 +132,60 @@ function clientBucket(request: Request): string {
   ) {
     address = request.headers.get("cf-connecting-ip");
   }
-  return address && /^[\da-f.:]{2,45}$/i.test(address) ? address : "shared";
+  if (!address || !/^[\da-f.:]{2,45}$/i.test(address)) return null;
+  if (!address.includes(":")) {
+    const octets = address.split(".");
+    return octets.length === 4 &&
+      octets.every(
+        (octet) => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255,
+      )
+      ? address
+      : null;
+  }
+  try {
+    return new URL(`http://[${address}]/`).hostname;
+  } catch {
+    return null;
+  }
 }
 
-/** Local to one process or isolate. Cross-instance quotas require deployment-level rate limiting. */
+function getRateLimitBucket(
+  scope: RateLimitScope,
+  address: string | null,
+  now: number,
+  windowMs: number,
+): RateLimitBucket {
+  if (address !== null) {
+    const current = scope.clients.get(address);
+    if (current && now < current.resetAt) return current;
+
+    if (
+      scope.clients.size >= rateLimitClientCapacity &&
+      now >= scope.nextExpiry
+    ) {
+      scope.nextExpiry = Infinity;
+      for (const [client, bucket] of scope.clients) {
+        if (now >= bucket.resetAt) scope.clients.delete(client);
+        else scope.nextExpiry = Math.min(scope.nextExpiry, bucket.resetAt);
+      }
+    }
+
+    if (scope.clients.size < rateLimitClientCapacity) {
+      const bucket = { hits: 0, resetAt: now + windowMs };
+      scope.clients.set(address, bucket);
+      scope.nextExpiry = Math.min(scope.nextExpiry, bucket.resetAt);
+      return bucket;
+    }
+  }
+
+  // Missing addresses and new clients at capacity use the route's shared quota.
+  if (!scope.shared || now >= scope.shared.resetAt) {
+    scope.shared = { hits: 0, resetAt: now + windowMs };
+  }
+  return scope.shared;
+}
+
+/** Takes a fixed server route scope. Quotas apply within one process or isolate. */
 export function rateLimit(
   request: Request,
   scope: string,
@@ -135,12 +193,12 @@ export function rateLimit(
   windowMs: number,
 ): Response | null {
   const now = Date.now();
-  const key = scope + "|" + clientBucket(request);
-  let bucket = limits.get(key);
-  if (!bucket || now >= bucket.resetAt) {
-    bucket = { hits: 0, resetAt: now + windowMs };
-    limits.set(key, bucket);
+  let state = rateLimitScopes.get(scope);
+  if (!state) {
+    state = { clients: new Map(), nextExpiry: Infinity };
+    rateLimitScopes.set(scope, state);
   }
+  const bucket = getRateLimitBucket(state, clientAddress(request), now, windowMs);
   if (bucket.hits >= max) {
     return jsonResponse(
       { error: "Too many requests. Please try again shortly." },

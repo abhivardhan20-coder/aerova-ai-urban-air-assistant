@@ -9,8 +9,14 @@ const viewports = [
   { width: 360, height: 780 },
 ];
 const tools = [
-  "assistant", "planner", "indoor", "family",
-  "travel", "impact", "community", "settings",
+  "assistant",
+  "planner",
+  "indoor",
+  "family",
+  "travel",
+  "impact",
+  "community",
+  "settings",
 ] as const;
 
 async function expectAccessible(page: Page, screen: string) {
@@ -57,7 +63,9 @@ test("overview fits five viewport sizes and has no automated WCAG violations", a
     .selectOption("hi");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const picker = await page.getByRole("combobox", { name: "डेटा मोड" }).boundingBox();
+  const picker = await page
+    .getByRole("combobox", { name: "डेटा मोड" })
+    .boundingBox();
   const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
   expect(picker!.y + picker!.height).toBeLessThanOrEqual(heading!.y);
   await page.screenshot({
@@ -105,19 +113,37 @@ test("exposes the forecast range as an accessible description in both languages"
 });
 
 for (const layout of [
-  { name: "English light desktop", lang: "en", theme: "light", width: 1366, height: 900 },
-  { name: "Hindi dark mobile", lang: "hi", theme: "dark", width: 360, height: 780 },
+  {
+    name: "English light desktop",
+    lang: "en",
+    theme: "light",
+    width: 1366,
+    height: 900,
+  },
+  {
+    name: "Hindi dark mobile",
+    lang: "hi",
+    theme: "dark",
+    width: 360,
+    height: 780,
+  },
 ]) {
   test(`audits every tool in ${layout.name}`, async ({ page }) => {
     await page.setViewportSize({ width: layout.width, height: layout.height });
-    await page.addInitScript(({ lang, theme }) => {
-      localStorage.setItem("aerova.v1.lang", JSON.stringify(lang));
-      localStorage.setItem("aerova.v1.theme", JSON.stringify(theme));
-    }, { lang: layout.lang, theme: layout.theme });
+    await page.addInitScript(
+      ({ lang, theme }) => {
+        localStorage.setItem("aerova.v1.lang", JSON.stringify(lang));
+        localStorage.setItem("aerova.v1.theme", JSON.stringify(theme));
+      },
+      { lang: layout.lang, theme: layout.theme },
+    );
     for (const tool of tools) {
       await page.goto("/" + tool);
       await expect(page.locator("html")).toHaveAttribute("lang", layout.lang);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", layout.theme);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        layout.theme,
+      );
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectAccessible(page, `/${tool} in ${layout.name}`);
       expect(
@@ -131,7 +157,9 @@ for (const layout of [
 test.describe("touch forecast", () => {
   test.use({ hasTouch: true });
 
-  test("selects a forecast hour with a stationary touch tap", async ({ page }) => {
+  test("selects a forecast hour with a stationary touch tap", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     const slider = page.getByRole("slider", { name: "Explore forecast hours" });
@@ -145,13 +173,34 @@ test.describe("touch forecast", () => {
   });
 });
 
+test("the forecast table can be reached and scrolled by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Forecast data table" }).click();
+  await page.getByRole("slider", { name: "Explore forecast hours" }).focus();
+  await page.keyboard.press("Tab");
+  const region = page.getByRole("region", { name: "Scrollable forecast data" });
+  await expect(region).toBeFocused();
+  await expect(
+    region.getByRole("table", { name: "Forecast data" }),
+  ).toBeVisible();
+  await region.press("End");
+  await expect
+    .poll(() => region.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
+});
+
 test("supports the skip link and returns keyboard focus after closing location selection", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
 
@@ -160,7 +209,9 @@ test("supports the skip link and returns keyboard focus after closing location s
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(":focus")).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", { name: "Search cities" }),
+  ).toBeFocused();
   await expectAccessible(page, "Location dialog on mobile");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

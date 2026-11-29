@@ -7,6 +7,8 @@
 | `src/domain` | Pure scheduling, emission factors, scenario projections, particle CADR, household guidance, reminders and period totals. Travel computes the same comparison for the simulator and assistant. |
 | `src/environment` | Weather, air and city adapters, UTC timestamps, sample data, normalization, bounded caches and the client forecast refresh hook. |
 | `src/dashboard` | Overview, city comparison and the forecast. The forecast model maps UTC samples to chart positions and labels. The chart and data table use that same series. |
+| `src/features/impact` | One report model supplies the selected period, weekly goal count and CSV export. The activity list and action forms own their rendering and input state. |
+| `src/features/planner` | The planner shares commute defaults and separates draft inputs from the applied schedule. One completion tracker serves all activity rows. |
 | `src/assistant` and `src/knowledge` | Evidence retrieval, constrained model selection, localized answer composition and clinical boundaries. |
 | `src/server` | Shared API handlers, request-scoped deployment settings, bounded JSON, safe API errors and process-local request quotas. |
 
@@ -35,3 +37,5 @@ The assistant independently retrieves air data and calculates supported scenario
 The browser and server share the 15-minute refresh interval and the two-hour model age threshold. A new page reuses the tab's matching live estimate until either threshold expires. The **Refresh** control requests an update immediately. Browser requests have a 15-second deadline, and refreshes run in sequence. When an update fails, the tab retains the snapshot's original timestamps and marks it stale across pages.
 
 City comparison keeps the dialog open when the data mode changes and reloads its readings for the selected mode. Changing the displayed forecast hour updates the selected marker and its accessible label. The series reuses its geometry and tick labels between selections. The full table formats its timestamps when opened.
+
+City search associates each result with its query and cancels the previous request as the query changes. A timed-out search leaves matching preset cities available. Settings applies unsaved changes to the profile snapshot they started from and drops those changes when the saved profile changes.

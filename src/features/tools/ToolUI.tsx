@@ -121,9 +121,13 @@ export function downloadText(
 export function useNow(revision?: unknown) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    setNow(new Date());
-    const timer = window.setInterval(() => setNow(new Date()), 60000);
-    return () => window.clearInterval(timer);
+    const update = () => setNow(new Date());
+    const firstTick = window.setTimeout(update, 0);
+    const minuteTick = window.setInterval(update, 60_000);
+    return () => {
+      window.clearTimeout(firstTick);
+      window.clearInterval(minuteTick);
+    };
   }, [revision]);
   return now;
 }

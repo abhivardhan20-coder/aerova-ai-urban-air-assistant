@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, LocateFixed, MapPin, Search } from "lucide-react";
 import { useAerova, locationKey } from "@/app-state";
-import { isLocation } from "@/preferences";
 import { PRESET_LOCATIONS, type Location } from "@/environment/types";
+import { useCitySearch } from "@/environment/useCitySearch";
 import { Modal } from "./Modal";
 
 export function LocationPicker({
@@ -16,22 +16,36 @@ export function LocationPicker({
   const { lang, location, setLocation, saved } = useAerova(),
     hi = lang === "hi";
   const deviceRequestPending = useRef(false);
+  const searchInput = useRef<HTMLInputElement>(null);
   useEffect(
     () => () => {
       deviceRequestPending.current = false;
     },
     [],
   );
-  const [query, setQuery] = useState(""),
-    [matches, setMatches] = useState<Location[]>([]),
-    [status, setStatus] = useState(""),
-    [locating, setLocating] = useState(false);
+  const [query, setQuery] = useState("");
+  const [deviceStatus, setDeviceStatus] = useState("");
+  const [locating, setLocating] = useState(false);
   const preset = [
     ...new Map(
       [...saved, ...PRESET_LOCATIONS].map((l) => [locationKey(l), l]),
     ).values(),
   ];
   const search = query.trim();
+  const result = useCitySearch(search);
+  const matches = result?.state === "complete" ? result.locations : [];
+  const messages = {
+    searching: hi ? "खोज जारी है…" : "Searching…",
+    unavailable: hi
+      ? "ऑनलाइन खोज उपलब्ध नहीं है। नीचे के शहर चुन सकते हैं।"
+      : "Online search is unavailable. You can select a listed city.",
+    complete: matches.length
+      ? ""
+      : hi
+        ? "अन्य परिणाम नहीं मिले।"
+        : "No additional results.",
+  };
+  const status = deviceStatus || (result ? messages[result.state] : "");
   const local = preset.filter((l) =>
     (l.name + " " + l.region + " " + l.country)
       .toLocaleLowerCase()
@@ -45,46 +59,6 @@ export function LocationPicker({
           ).values(),
         ]
       : preset;
-  useEffect(() => {
-    setMatches([]);
-    setStatus("");
-    if (search.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setStatus(hi ? "खोज जारी है…" : "Searching…");
-      try {
-        const res = await fetch(
-          "/api/geocode?q=" + encodeURIComponent(search),
-          { signal: controller.signal },
-        );
-        if (!res.ok) throw Error();
-        const data = await res.json();
-        if (!Array.isArray(data.locations)) throw Error();
-        const found = data.locations.filter(isLocation);
-        if (!controller.signal.aborted) {
-          setMatches(found);
-          setStatus(
-            found.length
-              ? ""
-              : hi
-                ? "अन्य परिणाम नहीं मिले।"
-                : "No additional results.",
-          );
-        }
-      } catch {
-        if (!controller.signal.aborted)
-          setStatus(
-            hi
-              ? "ऑनलाइन खोज उपलब्ध नहीं है। नीचे के शहर चुन सकते हैं।"
-              : "Online search is unavailable. You can select a listed city.",
-          );
-      }
-    }, 350);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [search, hi]);
   const close = () => {
     deviceRequestPending.current = false;
     onClose();
@@ -95,7 +69,7 @@ export function LocationPicker({
   };
   function geolocate() {
     if (!navigator.geolocation) {
-      setStatus(
+      setDeviceStatus(
         hi
           ? "स्थान सेवा उपलब्ध नहीं है। शहर खोजें।"
           : "Location service is unavailable. Search by city.",
@@ -103,6 +77,7 @@ export function LocationPicker({
       return;
     }
     deviceRequestPending.current = true;
+    setDeviceStatus("");
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -128,7 +103,7 @@ export function LocationPicker({
         if (!deviceRequestPending.current) return;
         deviceRequestPending.current = false;
         setLocating(false);
-        setStatus(
+        setDeviceStatus(
           hi
             ? "स्थान उपलब्ध नहीं है। शहर खोजकर चुनें।"
             : "Location permission or signal is unavailable. Search by city.",
@@ -149,16 +124,20 @@ export function LocationPicker({
             : "Choose location"
       }
       onClose={close}
+      initialFocus={searchInput}
     >
       <label className="search-field">
         <Search size={18} />
         <input
-          autoFocus
+          ref={searchInput}
           maxLength={80}
           placeholder={hi ? "शहर या इलाका खोजें" : "Search a city or locality"}
           aria-label={hi ? "शहर खोजें" : "Search cities"}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setDeviceStatus("");
+          }}
         />
       </label>
       <button className="location-use" onClick={geolocate} disabled={locating}>

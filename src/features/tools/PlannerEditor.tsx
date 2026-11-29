@@ -10,11 +10,18 @@ import {
   type Activity,
   type ActivityKind,
 } from "@/domain/planner";
+import { commuteStart, defaultActivityDuration } from "../planner/routine";
 import { ToolHeading, useWords } from "./ToolUI";
 
 type Props = { activities: Activity[]; update: (next: Activity[]) => void };
 const lengths = [15, 30, 45, 60, 90, 120, 180, 240];
 const flexibility = [0, 30, 60, 120, 180];
+
+function optionsWithValue(options: number[], current: number) {
+  if (options.includes(current)) return options;
+  return [...options, current].sort((a, b) => a - b);
+}
+
 export function PlannerEditor({ activities, update }: Props) {
   const { lang, profile } = useAerova(),
     t = useWords();
@@ -63,7 +70,7 @@ export function PlannerEditor({ activities, update }: Props) {
                     change(a.id, { duration: Number(e.target.value) })
                   }
                 >
-                  {lengths.map((n) => (
+                  {optionsWithValue(lengths, a.duration).map((n) => (
                     <option key={n} value={n}>
                       {n} {t("min", "मिनट")}
                     </option>
@@ -78,7 +85,7 @@ export function PlannerEditor({ activities, update }: Props) {
                     change(a.id, { flex: Number(e.target.value) })
                   }
                 >
-                  {flexibility.map((n) => (
+                  {optionsWithValue(flexibility, a.flex).map((n) => (
                     <option key={n} value={n}>
                       {n
                         ? "± " + n + " " + t("min", "मिनट")
@@ -120,9 +127,9 @@ export function PlannerEditor({ activities, update }: Props) {
           onClick={() => {
             const start =
               added === "school"
-                ? Math.max(0, parseTime(profile.schoolTime) - 30)
+                ? commuteStart(profile.schoolTime)
                 : added === "office"
-                  ? Math.max(0, parseTime(profile.workStart) - 30)
+                  ? commuteStart(profile.workStart)
                   : 1080;
             update([
               ...activities,
@@ -130,7 +137,7 @@ export function PlannerEditor({ activities, update }: Props) {
                 id: crypto.randomUUID(),
                 kind: added,
                 start,
-                duration: 30,
+                duration: defaultActivityDuration,
                 flex: added === "school" || added === "office" ? 0 : 60,
               },
             ]);
