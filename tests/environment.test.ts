@@ -186,6 +186,155 @@ describe("Configured forecast backend", () => {
     ).rejects.toMatchObject({ status: 503 });
     expect(load).toHaveBeenCalledTimes(1);
   });
+
+  it("coalesces direct recovery after a backend service error", async () => {
+    useClock();
+    const location = {
+      ...DEFAULT_LOCATION,
+      name: "Private location",
+      lat: 27.81,
+    };
+    const config = { AEROVA_FORECAST_ORIGIN: "https://forecast.example" };
+    const load = vi.fn(async (input: string, options: RequestInit) => {
+      const url = new URL(input);
+      expect(options.credentials).toBe("omit");
+      expect(options.redirect).toBe("manual");
+      expect(url.searchParams.has("name")).toBe(false);
+      if (url.hostname === "forecast.example")
+        return new Response(null, { status: 503 });
+      return Response.json(
+        url.hostname.startsWith("air-quality") ? air : weather,
+      );
+    });
+    vi.stubGlobal("fetch", load);
+
+    const [snapshot, same] = await Promise.all([
+      getEnvironment(location, "live", config),
+      getEnvironment(location, "live", config),
+    ]);
+    expect(snapshot).toMatchObject({ mode: "live", aqi: 168, stale: false });
+    expect(same).toEqual(snapshot);
+    expect(await getEnvironment(location, "live", config)).toEqual(snapshot);
+    expect(load.mock.calls.map(([input]) => new URL(input).hostname)).toEqual([
+      "forecast.example",
+      "air-quality-api.open-meteo.com",
+      "api.open-meteo.com",
+    ]);
+  });
+
+  it("leaves time for both direct attempts when the backend times out", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(requestTime);
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    const { promise: started, resolve: markStarted } =
+      Promise.withResolvers<void>();
+    let directAirAttempts = 0;
+    vi.stubGlobal("fetch", async (input: string, { signal }: RequestInit) => {
+      const { hostname } = new URL(input);
+      if (hostname === "forecast.example") markStarted();
+      if (hostname === "api.open-meteo.com") return Response.json(weather);
+      return new Promise<Response>((resolve, reject) => {
+        if (
+          hostname === "air-quality-api.open-meteo.com" &&
+          ++directAirAttempts === 2
+        )
+          setTimeout(() => resolve(Response.json(air)), 3100);
+        signal?.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+      });
+    });
+    try {
+      let aqi: number | null | undefined;
+      void getEnvironment(
+        { ...DEFAULT_LOCATION, lat: 27.82 },
+        "live",
+        { AEROVA_FORECAST_ORIGIN: "https://forecast.example" },
+      ).then(
+        (snapshot) => {
+          aqi = snapshot.aqi;
+        },
+        () => {
+          aqi = null;
+        },
+      );
+      await started;
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(aqi).toBe(168);
+      expect(directAirAttempts).toBe(2);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it("keeps direct recovery caches and requests separate by commercial key", async () => {
+    useClock();
+    const location = { ...DEFAULT_LOCATION, lat: 27.83 };
+    const origin = "https://forecast.example";
+    const load = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname === "forecast.example") {
+        expect(url.searchParams.has("apikey")).toBe(false);
+        return Response.json({ mode: "demo" });
+      }
+      if (url.hostname === "customer-api.open-meteo.com")
+        return Response.json(weather);
+      expect(url.hostname).toBe("customer-air-quality-api.open-meteo.com");
+      return Response.json({
+        ...air,
+        current: {
+          ...air.current,
+          us_aqi: url.searchParams.get("apikey") === "fixture-one" ? 101 : 202,
+        },
+      });
+    });
+    vi.stubGlobal("fetch", load);
+
+    const config = (key: string) => ({
+      AEROVA_FORECAST_ORIGIN: origin,
+      OPEN_METEO_API_KEY: key,
+    });
+    const [one, two] = await Promise.all([
+      getEnvironment(location, "live", config("fixture-one")),
+      getEnvironment(location, "live", config("fixture-two")),
+    ]);
+    expect([one.aqi, two.aqi]).toEqual([101, 202]);
+    expect(
+      await getEnvironment(location, "live", config("fixture-one")),
+    ).toEqual(one);
+    expect(load).toHaveBeenCalledTimes(6);
+  });
+
+  it("returns the newer cached snapshot as stale when direct recovery serves an older forecast", async () => {
+    useClock();
+    const location = { ...DEFAULT_LOCATION, lat: 27.84 };
+    const config = { AEROVA_FORECAST_ORIGIN: "https://forecast.example" };
+    const cached = normalizeAir(air, location.timezone, requestTime.getTime());
+    vi.stubGlobal("fetch", async () => Response.json(cached));
+    await getEnvironment(location, "live", config);
+    vi.setSystemTime(new Date(requestTime.getTime() + 16 * 60_000));
+    const load = vi.fn(async (input: string) => {
+      const { hostname } = new URL(input);
+      if (hostname === "forecast.example")
+        return new Response(null, { status: 503 });
+      if (hostname === "api.open-meteo.com") return Response.json(weather);
+      return Response.json({
+        ...air,
+        current: { ...air.current, time: currentTime - 3600, us_aqi: 75 },
+      });
+    });
+    vi.stubGlobal("fetch", load);
+
+    expect(await getEnvironment(location, "live", config)).toEqual({
+      ...cached,
+      stale: true,
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("Open-Meteo adapter", () => {

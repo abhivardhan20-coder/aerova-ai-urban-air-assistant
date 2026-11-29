@@ -24,7 +24,7 @@ The Dockerfile bundles the same prerendered app and API handlers. It pins the ll
 
 Run `npm run build:site` and publish the resulting `dist` directory as a Worker version using `.openai/hosting.json`. The entry point is `dist/server/index.js`. Set `GEMINI_API_KEY` as a Sites secret, choose `AEROVA_AI_PROVIDER=gemini` and set `GEMINI_MODEL=gemini-3.5-flash-lite`. The assistant serves sourced fallback guidance when Gemini is unavailable.
 
-The public Sites deployment sets `AEROVA_FORECAST_ORIGIN` to the Render release after direct forecast calls from Sites reached an Open-Meteo rate limit. Sites sends rounded coordinates and the selected time zone to the forecast endpoint. Leave this variable unset on the backend so that it obtains forecasts directly from Open-Meteo. City search also uses Open-Meteo directly.
+The public Sites deployment tries the Render release configured by `AEROVA_FORECAST_ORIGIN` first. A temporary server or network failure, a timeout, or an invalid snapshot can fall back to Open-Meteo. An explicit rate-limit response follows the cached-data or unavailable path. Sites sends rounded coordinates and the selected time zone. Leave this variable unset on the backend so that it obtains forecasts directly from Open-Meteo. City search also uses Open-Meteo directly.
 
 ## Verify a release
 

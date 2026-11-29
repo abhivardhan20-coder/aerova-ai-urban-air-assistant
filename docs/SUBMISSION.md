@@ -46,7 +46,7 @@ For the Family Care walkthrough, open the briefing for the saved household and d
 
 ## Description of changes and updates
 
-AEROVA AI helps Indian households and communities respond to winter smog. The bilingual app combines live Open-Meteo forecasts with household preferences and sourced Gemini guidance. In this release, the Planner preserves older saved routines, and the Impact Tracker shares the same local-day calculations across on-screen totals and CSV export. City search keeps preset results available when the network stalls. The location picker opens at the search field, and keyboard users can scroll the forecast table. Request limits preserve active quotas under load. The release includes 137 unit and integration tests and browser regression coverage in Chromium, Firefox and WebKit.
+AEROVA AI helps Indian households and communities respond to winter smog. The bilingual app combines live Open-Meteo forecasts with household preferences and sourced Gemini guidance. In this release, the Planner preserves older saved routines, and the Impact Tracker shares local-day calculations across the screen and CSV export. City search keeps preset results available when the network stalls. The location picker opens at the search field, and keyboard users can scroll the forecast table. Request limits preserve active quotas under load. Live forecasts can recover directly from Open-Meteo after a temporary backend outage. The release includes 141 unit and integration tests and browser regression coverage in Chromium, Firefox and WebKit.
 
 ## Generative AI services utilized
 

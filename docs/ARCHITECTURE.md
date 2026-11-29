@@ -34,7 +34,7 @@ sequenceDiagram
 
 The assistant independently retrieves air data and calculates supported scenarios. Demo calls use fixed data and an independent mode. Next.js route wrappers read Node's environment. The Sites Worker passes its request bindings to the same handlers. The Render-compatible container uses the packaged Worker through a thin Node HTTP adapter and limits local inference to loopback.
 
-The browser and server share the 15-minute refresh interval and the two-hour model age threshold. A new page reuses the tab's matching live estimate until either threshold expires. The **Refresh** control requests an update immediately. Browser requests have a 15-second deadline, and refreshes run in sequence. When an update fails, the tab retains the snapshot's original timestamps and marks it stale across pages.
+The browser and server share the 15-minute refresh interval and the two-hour model age threshold. A new page reuses the tab's matching live estimate until either threshold expires. The **Refresh** control requests an update immediately. Browser requests have a 15-second deadline, and refreshes run in sequence. The optional forecast backend has a seven-second budget to leave room for bounded direct Open-Meteo recovery. When both paths fail, the tab retains the snapshot's original timestamps and marks it stale across pages.
 
 City comparison keeps the dialog open when the data mode changes and reloads its readings for the selected mode. Changing the displayed forecast hour updates the selected marker and its accessible label. The series reuses its geometry and tick labels between selections. The full table formats its timestamps when opened.
 

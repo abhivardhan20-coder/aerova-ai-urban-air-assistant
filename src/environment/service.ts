@@ -56,10 +56,13 @@ function coalesce<T>(
   return work;
 }
 
-async function fetchForecastFromBackend(
-  origin: string,
+async function fetchLiveForecast(
+  origin: string | null,
   location: Location,
+  apiKey: string | null,
 ): Promise<Environment> {
+  if (!origin) return fetchLiveEnvironment(location, apiKey);
+
   const url = new URL("/api/air-quality", origin);
   if (url.protocol !== "https:" || url.username || url.password)
     throw new Error("Invalid forecast backend origin");
@@ -70,23 +73,28 @@ async function fetchForecastFromBackend(
     mode: "live",
   }).toString();
   const response = await fetch(url.href, {
-    signal: AbortSignal.timeout(10_000),
+    // Reserve time for two 3.2s direct attempts before the browser's 15s deadline.
+    signal: AbortSignal.timeout(7000),
     redirect: "manual",
     credentials: "omit",
     headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
+  }).catch(() => null);
+  if (response?.ok) {
+    const snapshot = await readLimitedJson(response, 256 * 1024).catch(
+      () => null,
+    );
+    if (
+      validEnvironment(snapshot) &&
+      snapshot.mode === "live" &&
+      canReuseLiveSnapshot(snapshot)
+    )
+      return snapshot;
+  } else if (response) {
     void response.body?.cancel().catch(() => undefined);
-    throw new Error("Forecast backend unavailable");
+    if (response.status < 500 && response.status !== 408)
+      throw new Error("Forecast backend unavailable");
   }
-  const snapshot = await readLimitedJson(response, 256 * 1024);
-  if (
-    !validEnvironment(snapshot) ||
-    snapshot.mode !== "live" ||
-    !canReuseLiveSnapshot(snapshot)
-  )
-    throw new Error("Invalid forecast snapshot");
-  return snapshot;
+  return fetchLiveEnvironment(location, apiKey);
 }
 
 export async function getEnvironment(
@@ -103,7 +111,7 @@ export async function getEnvironment(
   }
   if (mode === "demo") return demoEnvironment(location);
   if (mode !== "live") throw new HttpError(400, "Select live or demo data.");
-  const origin = config.AEROVA_FORECAST_ORIGIN?.trim();
+  const origin = config.AEROVA_FORECAST_ORIGIN?.trim() || null;
   const apiKey = config.OPEN_METEO_API_KEY?.trim() || null;
   const coordinates = [
     roundCoordinate(location.lat),
@@ -112,11 +120,7 @@ export async function getEnvironment(
   ];
   const key =
     origin || apiKey
-      ? await hashKey([
-          ...coordinates,
-          origin ? "forecast" : "open-meteo",
-          origin || apiKey,
-        ])
+      ? await hashKey([...coordinates, origin, apiKey])
       : coordinates.join("|");
   const cached = airCache.get(key);
   const now = Date.now();
@@ -132,9 +136,7 @@ export async function getEnvironment(
   }
   try {
     return await coalesce(airPending, key, async () => {
-      const snapshot = origin
-        ? await fetchForecastFromBackend(origin, location)
-        : await fetchLiveEnvironment(location, apiKey);
+      const snapshot = await fetchLiveForecast(origin, location, apiKey);
       if (
         cached &&
         cached.snapshot.updatedAt > snapshot.updatedAt &&
